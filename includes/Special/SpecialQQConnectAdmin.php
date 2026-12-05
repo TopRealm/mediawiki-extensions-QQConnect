@@ -33,9 +33,14 @@ class SpecialQQConnectAdmin extends SpecialPage {
 		QQConnectConfig $config,
 		QQStore $store
 	) {
-		parent::__construct( 'QQConnectAdmin', 'qqconnect-manage', true );
+		parent::__construct( 'QQConnectAdmin' );
 		$this->config = $config;
 		$this->store = $store;
+	}
+
+	/** @inheritDoc */
+	public function getRestriction(): string {
+		return 'qqconnect-manage';
 	}
 
 	protected function getGroupName() {
