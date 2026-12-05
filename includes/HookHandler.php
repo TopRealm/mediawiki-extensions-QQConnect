@@ -60,16 +60,14 @@ class HookHandler {
 	}
 
 	/**
-	 * ExtensionFunctions callback: register the 'qqconnect-manage-self'
-	 * security-sensitive operation so that Special:QQConnect's
-	 * checkLoginSecurityLevel can trigger re-auth.
+	 * ExtensionFunctions callback.
+	 *
+	 * Log restrictions are declared declaratively in extension.json
+	 * ("LogRestrictions"), which MediaWiki merges into $wgLogRestrictions
+	 * before any permission check runs. Mutating the global here would run too
+	 * late for some entry points, so nothing is done in this callback.
 	 */
 	public static function onExtensionFunction() {
-		// Restrict the QQ Connect log to administrators (users with the
-		// 'qqconnect-manage' right).  The log contains QQ nicknames and
-		// binding timestamps, which is user-associated personal data.
-		global $wgLogRestrictions;
-		$wgLogRestrictions['qqconnect'] = 'qqconnect-manage';
 	}
 
 	/**

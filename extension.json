@@ -173,7 +173,10 @@
 	"LogTypes": [
 		"qqconnect"
 	],
-	"LogActionsHandlers": {
+	"LogRestrictions": {
+		"qqconnect": "qqconnect-manage"
+	},
+	"LogActions": {
 		"qqconnect/bind": "qqconnect-logentry-bind",
 		"qqconnect/unbind": "qqconnect-logentry-unbind",
 		"qqconnect/rebind": "qqconnect-logentry-rebind",

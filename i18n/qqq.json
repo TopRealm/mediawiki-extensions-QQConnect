@@ -135,12 +135,12 @@
 	"right-qqconnect-manage": "Description of the qqconnect-manage right shown on Special:ListGroupRights.",
 	"action-qqconnect-manage": "Description of the qqconnect-manage action shown on Special:SpecialPages and in permission errors.",
 
-	"qqconnect-log-name": "Log name.",
-	"qqconnect-log-desc": "Log description.",
+	"log-name-qqconnect": "Log name shown on Special:Log. Core looks up \"log-name-<type>\"; a different key means the raw key is displayed.",
+	"log-description-qqconnect": "Log description shown at the top of Special:Log. Core looks up \"log-description-<type>\".",
 	"qqconnect-logentry-bind": "Log entry; user is the subject.",
 	"qqconnect-logentry-unbind": "Log entry; user is the subject.",
 	"qqconnect-logentry-rebind": "Log entry; user is the subject.",
-	"qqconnect-logentry-admin-unbind": "Log entry; $1 is the target user.",
+	"qqconnect-logentry-admin-unbind": "Log entry; $1 is the link to the target user page (provided by core).",
 
 	"qqconnect-debug-title": "Heading shown above debug details on error pages when debug mode is on."
 }

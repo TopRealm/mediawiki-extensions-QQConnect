@@ -136,8 +136,8 @@
 	"right-qqconnect-manage": "管理其他用户的QQ绑定",
 	"action-qqconnect-manage": "管理其他用户的QQ绑定",
 
-	"qqconnect-log-name": "QQ互联日志",
-	"qqconnect-log-desc": "与QQ账号绑定相关的事件。",
+	"log-name-qqconnect": "QQ互联日志",
+	"log-description-qqconnect": "与QQ账号绑定相关的事件。",
 	"qqconnect-logentry-bind": "将MediaWiki账号绑定到QQ账号",
 	"qqconnect-logentry-unbind": "将MediaWiki账号从QQ账号解绑",
 	"qqconnect-logentry-rebind": "更换了MediaWiki账号绑定的QQ账号",
