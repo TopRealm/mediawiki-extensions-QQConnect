@@ -11,7 +11,9 @@ MediaWiki 扩展,通过 [QQ 互联(QQ Connect)](https://connect.qq.com/) OAuth2 
 - **首次登录灵活选择**:首次使用 QQ 登录的用户可选:
   - **创建新 MediaWiki 账号**:走 MediaWiki 标准注册流程,注册成功后自动绑定 QQ。
   - **绑定已有 MediaWiki 账号**:通过验证已有账号凭据(用户名+密码)完成绑定。
-- **账号管理**:用户可在 `Special:QQConnect` 查看当前绑定的 QQ、更换绑定的 QQ、或解绑。入口同时出现在个人菜单和个人参数设置中。
+- **账号管理**:用户可在 `Special:QQConnect` 查看当前绑定的 QQ 头像、昵称、UnionID、应用 ID、绑定时间,并更换或解绑。入口同时出现在个人菜单和个人参数设置中。
+- **创建账号入口**:匿名用户在 `Special:CreateAccount` 页面同样可以看到「QQ登录」入口,与登录页保持一致。
+- **Codex 界面**:所有表单、按钮、卡片均基于 MediaWiki 1.47 的 Codex 组件库,不使用已弃用的 jQuery UI / `mediawiki.ui`。
 - **尊重安全检查**:绝不绕过 OATHAuth(2FA)、AntiSpoof、ConfirmEdit(验证码)、TitleBlacklist 等扩展或内置逻辑的检查。详见下文[安全设计说明](#安全设计说明)。
 - **占位测试模式**:QQ 互联平台要求网站先放置"QQ登录"按钮才能审核通过授予 appid。本扩展提供 `$wgQQConnectTestMode` 开关,开启时先显示按钮(供审核),但不承载真实登录功能。
 - **管理员管理**:拥有 `qqconnect-manage` 权限的管理员可在 `Special:QQConnectAdmin` 查看所有用户的 QQ 绑定,并强制解绑。
@@ -184,6 +186,33 @@ $wgGroupPermissions['qqconnect-manager']['qqconnect-manage'] = true;
 | `Special:QQConnectLogin` | 所有人(含匿名)       | QQ OAuth 回调与流程控制 |
 | `Special:QQConnect`      | 需登录               | 用户管理自己的 QQ 绑定  |
 | `Special:QQConnectAdmin` | `qqconnect-manage` | 管理员管理所有绑定      |
+
+> `Special:QQConnectLogin` 与 `Special:QQConnectAdmin` 各自提供 `qqconnectlogin`、`qqconnectadmin`
+> 消息作为描述，因此会出现在 `Special:SpecialPages` 的「账号管理」/「用户与权限」分组中
+> （仅对拥有相应权限的用户可见）。
+
+## 界面与前端
+
+本扩展完全基于 **Codex** 设计系统（MediaWiki 1.43+ 的默认界面组件库），不使用已弃用的
+jQuery UI / `mediawiki.ui`（`mw-ui-*`）样式：
+
+- 所有表单使用 `HTMLForm::factory( 'codex', ... )`，按钮与卡片使用 Codex 的
+  `cdx-button` / `cdx-card` / `cdx-info-chip` / `cdx-message` 组件类。
+- 样式通过 `ext.QQConnect.codex`（`CodexModule`，按需加载用到的组件样式）与
+  `ext.QQConnect.styles`（本扩展样式，基于 Codex design tokens）提供。
+- 前端脚本 `ext.QQConnect.scripts` 是原生 ES module（ResourceLoader `packageFiles`），
+  不依赖 jQuery。
+- 模块在 `BeforePageDisplay` 中按特殊页面加载（登录页 / 创建账号页 / 参数设置 /
+  `Special:QQConnect` / `Special:QQConnectAdmin`），不会污染其他页面。
+
+### 页面入口
+
+| 位置 | 说明 |
+| ---- | ---- |
+| `Special:Userlogin` | 登录表单中的「QQ登录」按钮 |
+| `Special:CreateAccount` | 创建账号表单底部的「QQ登录」入口（匿名用户） |
+| `Special:Preferences` | 「用户资料」选项卡内的 QQ 绑定状态与管理链接 |
+| `Special:QQConnect` | 完整的 QQ 账号管理页（绑定 / 更换 / 解绑） |
 
 ## 依赖
 

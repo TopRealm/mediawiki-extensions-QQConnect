@@ -1,28 +1,80 @@
 /**
  * QQConnect extension client-side helpers.
  *
- * - Adds a confirm() prompt to unbind links so the user gets a JS confirmation
- *   before navigating (in addition to the server-side confirmation form).
- * - On the choose page, ensures only one of the two submit buttons posts.
+ * This is a ResourceLoader ES module (registered via packageFiles), so it uses
+ * plain DOM APIs and needs no jQuery or mediawiki.ui widgets.
+ *
+ * - Adds a "Copy" affordance next to the QQ UnionID on Special:QQConnect.
  */
-( function () {
-	'use strict';
 
-	function init() {
-		// Confirm unbind actions (both user self-unbind and admin unbind).
-		var unbindLinks = document.querySelectorAll( '.qqconnect-btn-unbind, .qqconnect-admin-unbind' );
-		unbindLinks.forEach( function ( link ) {
-			link.addEventListener( 'click', function ( e ) {
-				if ( !window.confirm( link.dataset.confirmMsg || 'Are you sure?' ) ) {
-					e.preventDefault();
-				}
-			} );
+const COPY_ATTRIBUTE = 'data-qqconnect-copy';
+const RESET_DELAY_MS = 2000;
+
+/**
+ * Replace the label of a copy button for a moment to confirm the action.
+ *
+ * @param {HTMLElement} button
+ * @param {string} label
+ */
+function flashLabel( button, label ) {
+	const original = button.dataset.qqconnectOriginalLabel ||
+		button.textContent;
+	button.dataset.qqconnectOriginalLabel = original;
+	button.textContent = label;
+
+	window.setTimeout( () => {
+		button.textContent = original;
+	}, RESET_DELAY_MS );
+}
+
+/**
+ * Copy a string to the clipboard, preferring the async clipboard API and
+ * falling back to a temporary textarea for older browsers / insecure origins.
+ *
+ * @param {string} value
+ * @return {Promise<void>}
+ */
+function copyToClipboard( value ) {
+	if ( navigator.clipboard && navigator.clipboard.writeText ) {
+		return navigator.clipboard.writeText( value );
+	}
+
+	const textarea = document.createElement( 'textarea' );
+	textarea.value = value;
+	textarea.setAttribute( 'readonly', '' );
+	textarea.style.position = 'fixed';
+	textarea.style.opacity = '0';
+	document.body.appendChild( textarea );
+	textarea.select();
+
+	try {
+		const succeeded = document.execCommand( 'copy' );
+		document.body.removeChild( textarea );
+		return succeeded ? Promise.resolve() : Promise.reject( new Error( 'copy failed' ) );
+	} catch ( error ) {
+		document.body.removeChild( textarea );
+		return Promise.reject( error );
+	}
+}
+
+/**
+ * Wire up all copy buttons inside the given root element.
+ *
+ * @param {ParentNode} root
+ */
+function initCopyButtons( root ) {
+	root.querySelectorAll( `[${ COPY_ATTRIBUTE }]` ).forEach( ( button ) => {
+		button.addEventListener( 'click', () => {
+			copyToClipboard( button.getAttribute( COPY_ATTRIBUTE ) ).then(
+				() => flashLabel( button, mw.msg( 'qqconnect-manage-copy-done' ) ),
+				() => flashLabel( button, mw.msg( 'qqconnect-manage-copy-failed' ) )
+			);
 		} );
-	}
+	} );
+}
 
-	if ( document.readyState === 'loading' ) {
-		document.addEventListener( 'DOMContentLoaded', init );
-	} else {
-		init();
-	}
-}() );
+if ( document.readyState === 'loading' ) {
+	document.addEventListener( 'DOMContentLoaded', () => initCopyButtons( document ) );
+} else {
+	initCopyButtons( document );
+}

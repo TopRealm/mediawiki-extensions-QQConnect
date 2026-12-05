@@ -17,6 +17,7 @@ use ErrorPageError;
 use HTMLForm;
 use MediaWiki\Extension\QQConnect\QQConnectConfig;
 use MediaWiki\Extension\QQConnect\QQStore;
+use MediaWiki\Html\Html;
 use MediaWiki\SpecialPage\SpecialPage;
 use PermissionsError;
 use StatusValue;
@@ -59,7 +60,10 @@ class SpecialQQConnectAdmin extends SpecialPage {
 		// Permission check (uses the restriction passed to the constructor).
 		$this->checkPermissions();
 		$this->checkReadOnly();
-		$this->getOutput()->addModuleStyles( 'ext.QQConnect.styles' );
+		$this->getOutput()->addModuleStyles( [
+			'ext.QQConnect.styles',
+			'ext.QQConnect.codex',
+		] );
 
 		$request = $this->getRequest();
 
@@ -90,7 +94,7 @@ class SpecialQQConnectAdmin extends SpecialPage {
 				'default' => $this->getRequest()->getVal( 'search', '' ),
 			],
 		];
-		$form = HTMLForm::factory( 'ooui', $formDescriptor, $this->getContext() );
+		$form = HTMLForm::factory( 'codex', $formDescriptor, $this->getContext() );
 		$form->setMethod( 'get' );
 		$form->setSubmitTextMsg( 'qqconnect-admin-search-submit' );
 		// The form's submit callback isn't used since method=get; we just
@@ -110,40 +114,74 @@ class SpecialQQConnectAdmin extends SpecialPage {
 		}
 
 		// Render a table.
-		$html = '<table class="wikitable qqconnect-admin-table">';
-		$html .= '<tr>';
-		$html .= '<th>' . $this->msg( 'qqconnect-admin-list-user' )->escaped() . '</th>';
-		$html .= '<th>' . $this->msg( 'qqconnect-admin-list-openid' )->escaped() . '</th>';
-		$html .= '<th>' . $this->msg( 'qqconnect-admin-list-nickname' )->escaped() . '</th>';
-		$html .= '<th>' . $this->msg( 'qqconnect-admin-list-bound' )->escaped() . '</th>';
-		$html .= '<th>' . $this->msg( 'qqconnect-admin-list-actions' )->escaped() . '</th>';
-		$html .= '</tr>';
+		$headerCells = '';
+		foreach ( [
+			'qqconnect-admin-list-user',
+			'qqconnect-admin-list-openid',
+			'qqconnect-admin-list-nickname',
+			'qqconnect-admin-list-bound',
+			'qqconnect-admin-list-actions',
+		] as $msgKey ) {
+			$headerCells .= Html::element(
+				'th',
+				[ 'scope' => 'col' ],
+				$this->msg( $msgKey )->text()
+			);
+		}
 
+		$rows = '';
 		foreach ( $bindings as $row ) {
 			$username = $row['user_name'] ?? ( '#' . $row['qqc_user'] );
 			$unionid = $row['qqc_unionid'] ?? '';
 			$nickname = $row['qqc_nickname'] ?? '';
 			$boundTs = $row['qqc_bound_timestamp'] ?? '';
 			$boundDisplay = $boundTs
-				? htmlspecialchars( $this->getLanguage()->userTimeAndDate( $boundTs, $this->getUser() ) )
+				? $this->getLanguage()->userTimeAndDate( $boundTs, $this->getUser() )
 				: '';
 			$unbindUrl = $this->getPageTitle()->getLocalURL( [
 				'action' => 'unbind',
 				'user' => $row['qqc_user'],
 			] );
 
-			$html .= '<tr>';
-			$html .= '<td>' . htmlspecialchars( $username ) . '</td>';
-			$html .= '<td><code>' . htmlspecialchars( $unionid ) . '</code></td>';
-			$html .= '<td>' . htmlspecialchars( $nickname ) . '</td>';
-			$html .= '<td>' . $boundDisplay . '</td>';
-			$html .= '<td><a class="mw-ui-button mw-ui-destructive qqconnect-admin-unbind" href="'
-				. htmlspecialchars( $unbindUrl ) . '">'
-				. $this->msg( 'qqconnect-admin-unbind' )->escaped() . '</a></td>';
-			$html .= '</tr>';
+			$rows .= Html::rawElement(
+				'tr',
+				[],
+				Html::element( 'td', [], $username )
+					. Html::rawElement(
+						'td',
+						[],
+						Html::element( 'code', [], $unionid )
+					)
+					. Html::element( 'td', [], $nickname )
+					. Html::element( 'td', [], $boundDisplay )
+					. Html::rawElement(
+						'td',
+						[],
+						Html::element(
+							'a',
+							[
+								'class' => [
+									'cdx-button',
+									'cdx-button--action-destructive',
+									'cdx-button--weight-primary',
+									'cdx-button--fake-button',
+									'cdx-button--fake-button--enabled',
+									'qqconnect-admin-unbind',
+								],
+								'href' => $unbindUrl,
+							],
+							$this->msg( 'qqconnect-admin-unbind' )->text()
+						)
+					)
+			);
 		}
-		$html .= '</table>';
-		$out->addHTML( $html );
+
+		$out->addHTML( Html::rawElement(
+			'table',
+			[ 'class' => [ 'wikitable', 'qqconnect-admin-table' ] ],
+			Html::rawElement( 'thead', [], Html::rawElement( 'tr', [], $headerCells ) )
+				. Html::rawElement( 'tbody', [], $rows )
+		) );
 	}
 
 	/**
@@ -176,7 +214,7 @@ class SpecialQQConnectAdmin extends SpecialPage {
 					'default' => $this->msg( 'qqconnect-admin-unbind-confirm' )->params( $username )->text(),
 				],
 			];
-			$form = HTMLForm::factory( 'ooui', $formDescriptor, $this->getContext() );
+			$form = HTMLForm::factory( 'codex', $formDescriptor, $this->getContext() );
 			$form->setSubmitTextMsg( 'qqconnect-admin-unbind' );
 			$form->setSubmitDestructive();
 			$form->setSubmitCallback( [ $this, 'onAdminUnbindConfirm' ] );

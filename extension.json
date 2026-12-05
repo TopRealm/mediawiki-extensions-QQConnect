@@ -108,7 +108,7 @@
 	},
 	"Hooks": {
 		"AuthChangeFormFields": "main",
-		"SkinTemplateNavigation::Universal": "main",
+		"BeforePageDisplay": "main",
 		"GetPreferences": "main",
 		"LocalUserCreated": "main",
 		"getUserPermissionsErrors": "main",
@@ -141,8 +141,28 @@
 			"localBasePath": "resources",
 			"remoteExtPath": "QQConnect/resources"
 		},
+		"ext.QQConnect.codex": {
+			"class": "MediaWiki\\ResourceLoader\\CodexModule",
+			"codexComponents": [
+				"CdxButton",
+				"CdxCard",
+				"CdxInfoChip",
+				"CdxMessage"
+			],
+			"codexStyleOnly": true,
+			"dependencies": [
+				"ext.QQConnect.styles"
+			]
+		},
 		"ext.QQConnect.scripts": {
-			"scripts": "qqconnect.js",
+			"packageFiles": [
+				"qqconnect.js"
+			],
+			"messages": [
+				"qqconnect-manage-copy",
+				"qqconnect-manage-copy-done",
+				"qqconnect-manage-copy-failed"
+			],
 			"localBasePath": "resources",
 			"remoteExtPath": "QQConnect/resources"
 		}

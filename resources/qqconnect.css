@@ -1,27 +1,32 @@
 /**
  * QQConnect extension styles.
  *
- * The login button is rendered by CodexHTMLForm which automatically adds
- * cdx-button, cdx-button--action-progressive, and cdx-button--weight-primary
- * classes to the <button> element. Our custom qqconnect-login-button class
- * (set via AuthChangeFormFields) is used ONLY for the CSS icon injection.
+ * Everything is built on Codex design tokens (--color-base, --border-color-base,
+ * --background-color-*, --font-size-*, …) which MediaWiki core ships at runtime,
+ * plus the Codex component classes that the ext.QQConnect.codex module provides.
+ * No jQuery UI / mediawiki.ui ("mw-ui-*") classes are used.
+ *
+ * The login button is rendered by CodexHTMLForm, which automatically adds
+ * cdx-button, cdx-button--action-progressive and cdx-button--weight-primary to
+ * the <button> element. Our custom qqconnect-login-button class (set via
+ * AuthChangeFormFields) is used ONLY for the icon injection.
  *
  * QQ and the QQ logo are trademarks of Tencent Holdings Limited.
  * See README.md for full attribution.
  */
 
-/* ---- Login form button (Codex-based) ---- */
+/* ---- Login / signup buttons ---- */
 
 /* QQ logo icon injected before the button text.
  * Uses mask-image so the icon colour inherits from the button's text colour
  * (white on a filled progressive button). The SVG (SimpleIconsQq.svg) is a
  * monochrome QQ logo from Simple Icons (CC0). */
-.mw-htmlform-submit.qqconnect-login-button::before {
+.mw-htmlform-submit.qqconnect-login-button::before,
+.qqconnect-qq-button::before {
 	content: '';
 	display: inline-block;
 	width: 20px;
 	height: 20px;
-	margin-right: 6px;
 	flex-shrink: 0;
 	background-color: currentColor;
 	mask-image: url("SimpleIconsQq.svg");
@@ -34,65 +39,262 @@
 	-webkit-mask-position: center;
 }
 
+/* ---- Create account entry ---- */
+.qqconnect-signup-entry {
+	margin-top: 16px;
+	padding-top: 16px;
+	border-top: 1px solid var(--border-color-subtle, #c8ccd1);
+}
+
+.qqconnect-signup-entry .qqconnect-qq-button {
+	margin-bottom: 8px;
+}
+
+.qqconnect-signup-entry__hint {
+	margin: 0;
+	color: var(--color-subtle, #54595d);
+	font-size: var(--font-size-small, 0.875rem);
+	line-height: var(--line-height-small, 1.375rem);
+}
+
 /* ---- Management page (Special:QQConnect) ---- */
-.qqconnect-binding-info {
-	list-style: none;
-	margin: 0.5em 0;
-	padding: 0;
-}
-
-.qqconnect-binding-info li {
-	margin: 0.2em 0;
-}
-
-.qqconnect-avatar img {
-	border-radius: 4px;
-	display: block;
-	margin: 0.5em 0;
-}
-
-.qqconnect-actions {
-	margin: 1em 0;
+.qqconnect-manage {
 	display: flex;
-	gap: 0.5em;
-	flex-wrap: wrap;
+	flex-direction: column;
+	gap: 24px;
+	max-width: 56rem;
 }
 
-.qqconnect-actions .qqconnect-btn {
-	display: inline-block;
+.qqconnect-card.cdx-card {
+	gap: 16px;
+	align-items: flex-start;
+	padding: 16px;
+	border-radius: 2px;
+}
+
+.qqconnect-card__avatar {
+	flex-shrink: 0;
+}
+
+.qqconnect-card__avatar-img {
+	display: block;
+	width: 96px;
+	height: 96px;
+	border: 1px solid var(--border-color-subtle, #c8ccd1);
+	border-radius: 2px;
+	object-fit: cover;
+	background-color: var(--background-color-interactive-subtle, #f8f9fa);
+}
+
+/* Neutral placeholder used when QQ does not provide an avatar. */
+.qqconnect-card__avatar-fallback {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 96px;
+	height: 96px;
+	border: 1px solid var(--border-color-subtle, #c8ccd1);
+	border-radius: 2px;
+	background-color: var(--background-color-interactive-subtle, #f8f9fa);
+}
+
+/* The QQ glyph as a themed mask, so it follows light/dark mode. */
+.qqconnect-card__avatar-fallback::after {
+	content: '';
+	width: 48px;
+	height: 48px;
+	background-color: var(--color-subtle, #54595d);
+	opacity: 0.5;
+	mask-image: url("SimpleIconsQq.svg");
+	mask-size: contain;
+	mask-repeat: no-repeat;
+	mask-position: center;
+	-webkit-mask-image: url("SimpleIconsQq.svg");
+	-webkit-mask-size: contain;
+	-webkit-mask-repeat: no-repeat;
+	-webkit-mask-position: center;
+}
+
+.qqconnect-card__body.cdx-card__text {
+	gap: 12px;
+	flex: 1 1 auto;
+	min-width: 0;
+	line-height: var(--line-height-medium, 1.625rem);
+}
+
+.qqconnect-card__header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.qqconnect-card__header .cdx-card__text__title {
+	margin: 0;
+	font-size: var(--font-size-x-large, 1.25rem);
+	font-weight: 700;
+	line-height: var(--line-height-x-large, 1.875rem);
+}
+
+.qqconnect-card .cdx-card__text__description {
+	margin: 0;
+	color: var(--color-subtle, #54595d);
+}
+
+/* Detail list: label / value pairs. */
+.qqconnect-details {
+	display: flex;
+	flex-direction: column;
+	gap: 0;
+	margin: 0;
+	border-top: 1px solid var(--border-color-subtle, #c8ccd1);
+}
+
+.qqconnect-details__row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 16px;
+	padding: 8px 0;
+	border-bottom: 1px solid var(--border-color-subtle, #c8ccd1);
+}
+
+.qqconnect-details__label {
+	flex: 0 0 12em;
+	margin: 0;
+	color: var(--color-subtle, #54595d);
+	font-size: var(--font-size-small, 0.875rem);
+}
+
+.qqconnect-details__value {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	flex: 1 1 12em;
+	min-width: 0;
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+.qqconnect-details__value code {
+	padding: 2px 4px;
+	background-color: var(--background-color-interactive-subtle, #f8f9fa);
+	border-radius: 2px;
+	font-size: var(--font-size-small, 0.875rem);
+}
+
+.qqconnect-muted {
+	color: var(--color-subtle, #54595d);
+	font-style: italic;
+}
+
+/* Action row. */
+.qqconnect-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin: 0;
+}
+
+/* Codex message boxes used on the management page. */
+.qqconnect-message.cdx-message {
+	margin: 0;
+}
+
+/* Explanatory section. */
+.qqconnect-about {
+	padding: 16px;
+	background-color: var(--background-color-interactive-subtle, #f8f9fa);
+	border: 1px solid var(--border-color-subtle, #c8ccd1);
+	border-radius: 2px;
+}
+
+.qqconnect-about__title {
+	margin: 0 0 8px;
+	font-size: var(--font-size-medium, 1rem);
+	font-weight: 700;
+	line-height: var(--line-height-medium, 1.625rem);
+}
+
+.qqconnect-about__list {
+	margin: 0;
+	padding-left: 24px;
+	color: var(--color-base, #202122);
+	font-size: var(--font-size-small, 0.875rem);
+	line-height: var(--line-height-medium, 1.625rem);
+}
+
+.qqconnect-about__list li {
+	margin: 0 0 4px;
+}
+
+/* Secondary navigation (admin page / log). */
+.qqconnect-related__list {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 16px 24px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	font-size: var(--font-size-small, 0.875rem);
 }
 
 /* ---- Admin page table ---- */
 .qqconnect-admin-table {
-	margin-top: 1em;
+	margin-top: 16px;
 }
 
 .qqconnect-admin-table code {
 	word-break: break-all;
+	font-size: var(--font-size-small, 0.875rem);
 }
 
-.qqconnect-admin-unbind {
-	font-size: 0.9em;
+.qqconnect-admin-table .qqconnect-admin-unbind {
+	font-size: var(--font-size-small, 0.875rem);
 }
 
-/* ---- Choose page ---- */
+/* ---- Choose page (Special:QQConnectLogin) ---- */
 .qqconnect-choose {
-	margin: 1em 0;
-}
-
-.qqconnect-choose-option {
-	margin: 1em 0;
-	padding: 0.8em 1em;
-	border: 1px solid var(--border-color-base, #c8ccd1);
-	border-radius: var(--border-radius-base, 2px);
-}
-
-.qqconnect-choose-option .qqconnect-choose-desc {
-	margin: 0.4em 0 0 0;
-	color: var(--color-subtle, #54595d);
-	font-size: 0.9em;
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	max-width: 48rem;
+	margin: 16px 0;
 }
 
 .qqconnect-choose-nickname {
-	margin: 0.5em 0 1em;
+	margin: 0;
+	color: var(--color-subtle, #54595d);
+}
+
+.qqconnect-choose-option.cdx-card {
+	display: block;
+	padding: 16px;
+}
+
+.qqconnect-choose-option .cdx-card__text {
+	gap: 8px;
+}
+
+.qqconnect-choose-desc.cdx-card__text__description {
+	margin: 0;
+	color: var(--color-subtle, #54595d);
+	font-size: var(--font-size-small, 0.875rem);
+	line-height: var(--line-height-medium, 1.625rem);
+}
+
+/* ---- Debug output on error pages ---- */
+.qqconnect-debug-info {
+	padding: 16px;
+	background-color: var(--background-color-warning-subtle, #fdf2d5);
+	border: 1px solid var(--border-color-warning, #ab7f2a);
+	border-radius: 2px;
+	font-size: var(--font-size-small, 0.875rem);
+}
+
+.qqconnect-debug-info pre {
+	margin: 8px 0 0;
+	white-space: pre-wrap;
+	word-break: break-all;
 }

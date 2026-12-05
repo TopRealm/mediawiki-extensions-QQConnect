@@ -3,9 +3,10 @@
  * Hook handler for the QQConnect extension.
  *
  * Registered in extension.json under HookHandlers.main and wired to hooks:
- *  - AuthChangeFormFields       : position the "Login with QQ" button.
- *  - SkinTemplateNavigation::Universal : inject QQ login / management links
- *    into the personal menu (works for Citizen, Vector, Timeless).
+ *  - AuthChangeFormFields       : position the "Login with QQ" button on the
+ *    login form and add a QQ entry to the account creation form.
+ *  - BeforePageDisplay          : load the Codex / extension modules on the
+ *    pages that render QQ Connect UI.
  *  - GetPreferences             : add a "QQ Connect" preferences tab entry.
  *  - LocalUserCreated           : complete binding for accounts created via
  *    the "create new account" path of the QQ login flow.
@@ -23,13 +24,15 @@ namespace MediaWiki\Extension\QQConnect;
 use MediaWiki\Auth\AuthManager;
 use MediaWiki\Extension\QQConnect\Auth\QQLoginAuthenticationRequest;
 use MediaWiki\Extension\QQConnect\Auth\QQPrimaryAuthenticationProvider as P;
+use MediaWiki\Html\Html;
 use MediaWiki\Logger\LoggerFactory;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\SpecialPage\SpecialPage;
+use MediaWiki\Title\Title;
 use MediaWiki\User\User;
 use MediaWiki\User\UserFactory;
 use Psr\Log\LoggerInterface;
-use SkinTemplate;
+use RequestContext;
 
 class HookHandler {
 
@@ -70,7 +73,18 @@ class HookHandler {
 	}
 
 	/**
-	 * Position the QQ login button on the login form.
+	 * Position the QQ login button on the login form, and add an equivalent
+	 * entry to the account creation form.
+	 *
+	 * On the login form the button itself is provided by
+	 * QQLoginAuthenticationRequest; here we only tune its position and add the
+	 * class used for the QQ icon.
+	 *
+	 * On the account creation form we cannot reuse the AuthManager button: a
+	 * submitted button would run the whole account creation pipeline (including
+	 * PreAuthenticationProvider checks such as ConfirmEdit's captcha) before
+	 * our provider ever sees it. Instead we render a Codex-styled link to
+	 * Special:QQConnectLogin, which bootstraps the regular QQ login flow.
 	 *
 	 * @param array $requests
 	 * @param array $fieldInfo
@@ -83,35 +97,130 @@ class HookHandler {
 		&$formDescriptor,
 		$action
 	) {
-		// Position the QQ login button next to the standard "Log in" button.
-		// IMPORTANT: only set qqconnect-login-button in cssclass. The Codex
-		// classes (cdx-button, cdx-button--action-progressive,
-		// cdx-button--weight-primary) are added automatically by
-		// CodexHTMLForm to the <button> element. Putting them in cssclass
-		// would ALSO add them to the wrapper <div> and break the layout.
-		$key = QQLoginAuthenticationRequest::BUTTON_NAME;
-		if ( isset( $formDescriptor[$key] ) ) {
-			$formDescriptor[$key]['weight'] = 101;
-			$formDescriptor[$key]['cssclass'] = 'qqconnect-login-button';
+		if ( $action === AuthManager::ACTION_LOGIN ) {
+			// Position the QQ login button next to the standard "Log in"
+			// button. IMPORTANT: only set qqconnect-login-button in cssclass.
+			// The Codex classes (cdx-button, cdx-button--action-progressive,
+			// cdx-button--weight-primary) are added automatically by
+			// CodexHTMLForm to the <button> element. Putting them in cssclass
+			// would ALSO add them to the wrapper <div> and break the layout.
+			$key = QQLoginAuthenticationRequest::BUTTON_NAME;
+			if ( isset( $formDescriptor[$key] ) ) {
+				$formDescriptor[$key]['weight'] = 101;
+				$formDescriptor[$key]['cssclass'] = 'qqconnect-login-button';
+			}
+			return;
 		}
+
+		// Only the first step of account creation, and only for anonymous
+		// users: a logged-in user creating another account does not need a
+		// "log in with QQ" entry.
+		if ( $action !== AuthManager::ACTION_CREATE
+			|| RequestContext::getMain()->getUser()->isRegistered()
+		) {
+			return;
+		}
+
+		$formDescriptor['qqconnect-signup-entry'] = [
+			'type' => 'info',
+			'raw' => true,
+			'default' => $this->getSignupEntryHtml(),
+			// Right below the "Create account" submit button (weight 100),
+			// mirroring the position of the button on the login form.
+			'weight' => 101,
+		];
 	}
 
 	/**
-	 * Load the extension stylesheet on pages where the QQ login button or
-	 * management UI may appear (login form, special pages).
+	 * Build the "Log in with QQ" entry shown on Special:CreateAccount.
 	 *
-	 * This hook replaces the removed PersonalUrls hook in MW 1.43. We use it
-	 * only to ensure the CSS module is loaded; no personal-menu entries are
-	 * added so as not to clutter the user dropdown.
-	 *
-	 * @param SkinTemplate $sktemplate
-	 * @param array &$links
+	 * @return string HTML
 	 */
-	public function onSkinTemplateNavigation__Universal( $sktemplate, &$links ): void {
-		// Load styles when the QQ button might render (login form) or when
-		// on our own special pages (those pages also load styles themselves,
-		// but this covers the login page).
-		$sktemplate->getOutput()->addModuleStyles( 'ext.QQConnect.styles' );
+	private function getSignupEntryHtml(): string {
+		$context = RequestContext::getMain();
+		$request = $context->getRequest();
+
+		// Keep the user on the page they originally wanted to reach.
+		$returnToTitle = Title::newFromText( $request->getVal( 'returnto', '' ) );
+		$returnToUrl = $returnToTitle
+			? $returnToTitle->getFullURL()
+			: Title::newMainPage()->getFullURL();
+
+		$url = SpecialPage::getTitleFor( 'QQConnectLogin' )->getLocalURL( [
+			'returnto' => $returnToUrl,
+		] );
+
+		// cdx-button--fake-button / --fake-button--enabled are required on
+		// <a> elements because :enabled only matches <button>/<input>.
+		$button = Html::element(
+			'a',
+			[
+				'class' => [
+					'cdx-button',
+					'cdx-button--action-progressive',
+					'cdx-button--weight-primary',
+					'cdx-button--fake-button',
+					'cdx-button--fake-button--enabled',
+					'qqconnect-qq-button',
+				],
+				'href' => $url,
+			],
+			$this->msg( 'qqconnect-login-button' )->text()
+		);
+
+		return Html::rawElement(
+			'div',
+			[ 'class' => 'qqconnect-signup-entry' ],
+			$button
+				. Html::element(
+					'p',
+					[ 'class' => 'qqconnect-signup-entry__hint' ],
+					$this->msg( 'qqconnect-signup-entry-hint' )->text()
+				)
+		);
+	}
+
+	/**
+	 * Load the extension modules on the pages that render QQ Connect UI.
+	 *
+	 * The login and account creation forms are Codex forms in MediaWiki 1.47,
+	 * so core already ships the Codex button styles there; only our own
+	 * stylesheet (icon, layout) is needed. Special:Preferences still renders an
+	 * OOUI form, so the Codex component styles are loaded explicitly for the
+	 * "Manage QQ binding" button.
+	 *
+	 * @param \OutputPage $out
+	 * @param \Skin $skin
+	 */
+	public function onBeforePageDisplay( $out, $skin ): void {
+		$title = $out->getTitle();
+		if ( !$title || !$title->isSpecialPage() ) {
+			return;
+		}
+
+		[ $name, ] = MediaWikiServices::getInstance()->getSpecialPageFactory()
+			->resolveAlias( $title->getDBkey() );
+		if ( $name === null ) {
+			return;
+		}
+
+		switch ( $name ) {
+			case 'Userlogin':
+			case 'CreateAccount':
+				$out->addModuleStyles( 'ext.QQConnect.styles' );
+				break;
+			case 'Preferences':
+			case 'QQConnectLogin':
+				$out->addModuleStyles( [ 'ext.QQConnect.styles', 'ext.QQConnect.codex' ] );
+				break;
+			case 'QQConnect':
+				$out->addModuleStyles( [ 'ext.QQConnect.styles', 'ext.QQConnect.codex' ] );
+				$out->addModules( 'ext.QQConnect.scripts' );
+				break;
+			case 'QQConnectAdmin':
+				$out->addModuleStyles( [ 'ext.QQConnect.styles', 'ext.QQConnect.codex' ] );
+				break;
+		}
 	}
 
 	/**
@@ -148,16 +257,28 @@ class HookHandler {
 		}
 
 		// A link to the management page styled as a Codex progressive button.
-		// cdx-button--fake-button--enabled is required on <a> elements because
-		// :enabled only matches <button>/<input>, not links.
+		// cdx-button--fake-button and cdx-button--fake-button--enabled are
+		// required on <a> elements because :enabled only matches
+		// <button>/<input>, not links.
 		$manageUrl = SpecialPage::getTitleFor( 'QQConnect' )->getLocalURL();
 		$preferences['qqconnect-manage-link'] = [
 			'type' => 'info',
 			'raw' => true,
 			'label-message' => 'qqconnect-prefs-section-desc',
-			'default' => '<a class="cdx-button cdx-button--action-progressive cdx-button--weight-primary cdx-button--fake-button--enabled" href="'
-				. htmlspecialchars( $manageUrl ) . '">'
-				. $this->msg( 'qqconnect-prefs-manage' )->escaped() . '</a>',
+			'default' => Html::element(
+				'a',
+				[
+					'class' => [
+						'cdx-button',
+						'cdx-button--action-progressive',
+						'cdx-button--weight-primary',
+						'cdx-button--fake-button',
+						'cdx-button--fake-button--enabled',
+					],
+					'href' => $manageUrl,
+				],
+				$this->msg( 'qqconnect-prefs-manage' )->text()
+			),
 			'section' => 'personal/qqconnect',
 		];
 	}

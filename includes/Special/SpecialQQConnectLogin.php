@@ -38,6 +38,7 @@ use MediaWiki\Extension\QQConnect\QQConnectConfig;
 use MediaWiki\Extension\QQConnect\QQConnectException;
 use MediaWiki\Extension\QQConnect\QQStore;
 use MediaWiki\Extension\QQConnect\Util\UsernameCleaner;
+use MediaWiki\Html\Html;
 use MediaWiki\Logger\LoggerFactory;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Message\Message;
@@ -94,7 +95,10 @@ class SpecialQQConnectLogin extends SpecialPage {
 	public function execute( $subPage ) {
 		$this->setHeaders();
 		$this->checkReadOnly();
-		$this->getOutput()->addModuleStyles( 'ext.QQConnect.styles' );
+		$this->getOutput()->addModuleStyles( [
+			'ext.QQConnect.styles',
+			'ext.QQConnect.codex',
+		] );
 
 		$request = $this->getRequest();
 		$authManager = MediaWikiServices::getInstance()->getAuthManager();
@@ -546,30 +550,77 @@ class SpecialQQConnectLogin extends SpecialPage {
 
 		$out->addWikiMsg( 'qqconnect-choose-intro', $nickname );
 
-		// Two separate links styled as buttons (simpler and more robust than
-		// a multi-button HTMLForm).
+		// Two separate links styled as Codex buttons (simpler and more robust
+		// than a multi-button HTMLForm).
 		$createUrl = $this->getPageTitle()->getLocalURL( [ 'action' => 'create' ] );
 		$linkUrl = $this->getPageTitle()->getLocalURL( [ 'action' => 'link' ] );
 
-		$html = '<div class="qqconnect-choose">';
-		$html .= '<p class="qqconnect-choose-nickname">'
-			. $this->msg( 'qqconnect-choose-nickname' )->params( htmlspecialchars( $nickname ) )->escaped()
-			. '</p>';
-		$html .= '<div class="qqconnect-choose-option">';
-		$html .= '<a class="mw-ui-button mw-ui-progressive qqconnect-btn qqconnect-btn-create" href="'
-			. htmlspecialchars( $createUrl ) . '">'
-			. $this->msg( 'qqconnect-choose-create' )->escaped() . '</a>';
-		$html .= '<p class="qqconnect-choose-desc">'
-			. $this->msg( 'qqconnect-choose-create-desc' )->escaped() . '</p>';
-		$html .= '</div>';
-		$html .= '<div class="qqconnect-choose-option">';
-		$html .= '<a class="mw-ui-button qqconnect-btn qqconnect-btn-link" href="'
-			. htmlspecialchars( $linkUrl ) . '">'
-			. $this->msg( 'qqconnect-choose-link' )->escaped() . '</a>';
-		$html .= '<p class="qqconnect-choose-desc">'
-			. $this->msg( 'qqconnect-choose-link-desc' )->escaped() . '</p>';
-		$html .= '</div>';
-		$html .= '</div>';
+		$html = Html::rawElement(
+			'div',
+			[ 'class' => 'qqconnect-choose' ],
+			Html::element(
+				'p',
+				[ 'class' => 'qqconnect-choose-nickname' ],
+				$this->msg( 'qqconnect-choose-nickname' )->params( $nickname )->text()
+			)
+				. Html::rawElement(
+					'div',
+					[ 'class' => [ 'cdx-card', 'qqconnect-choose-option' ] ],
+					Html::rawElement(
+						'div',
+						[ 'class' => 'cdx-card__text' ],
+						Html::element(
+							'a',
+							[
+								'class' => [
+									'cdx-button',
+									'cdx-button--action-progressive',
+									'cdx-button--weight-primary',
+									'cdx-button--fake-button',
+									'cdx-button--fake-button--enabled',
+									'qqconnect-btn',
+									'qqconnect-btn-create',
+								],
+								'href' => $createUrl,
+							],
+							$this->msg( 'qqconnect-choose-create' )->text()
+						)
+							. Html::element(
+								'p',
+								[ 'class' => [ 'cdx-card__text__description', 'qqconnect-choose-desc' ] ],
+								$this->msg( 'qqconnect-choose-create-desc' )->text()
+							)
+					)
+				)
+				. Html::rawElement(
+					'div',
+					[ 'class' => [ 'cdx-card', 'qqconnect-choose-option' ] ],
+					Html::rawElement(
+						'div',
+						[ 'class' => 'cdx-card__text' ],
+						Html::element(
+							'a',
+							[
+								'class' => [
+									'cdx-button',
+									'cdx-button--weight-primary',
+									'cdx-button--fake-button',
+									'cdx-button--fake-button--enabled',
+									'qqconnect-btn',
+									'qqconnect-btn-link',
+								],
+								'href' => $linkUrl,
+							],
+							$this->msg( 'qqconnect-choose-link' )->text()
+						)
+							. Html::element(
+								'p',
+								[ 'class' => [ 'cdx-card__text__description', 'qqconnect-choose-desc' ] ],
+								$this->msg( 'qqconnect-choose-link-desc' )->text()
+							)
+					)
+				)
+		);
 
 		$out->addHTML( $html );
 	}
@@ -676,7 +727,7 @@ class SpecialQQConnectLogin extends SpecialPage {
 			];
 		}
 
-		$form = HTMLForm::factory( 'ooui', $formDescriptor, $this->getContext() );
+		$form = HTMLForm::factory( 'codex', $formDescriptor, $this->getContext() );
 		$form->setSubmitTextMsg( 'qqconnect-link-form-submit' );
 		$form->setSubmitCallback( [ $this, 'onLinkSubmit' ] );
 		$form->show();
@@ -964,12 +1015,20 @@ class SpecialQQConnectLogin extends SpecialPage {
 		$out->addWikiMsg( $messageKey );
 		if ( $debugInfo !== null && $this->config->isDebugMode() ) {
 			$out->addHTML(
-				'<div class="qqconnect-debug-info" style="margin-top:1.5em;padding:0.8em;'
-				. 'background:#fef6e7;border:1px solid #fc3;font-size:0.875em;">'
-				. '<strong>' . $this->msg( 'qqconnect-debug-title' )->escaped() . '</strong>'
-				. '<pre style="margin:0.5em 0 0 0;white-space:pre-wrap;word-break:break-all;">'
-				. htmlspecialchars( $debugInfo )
-				. '</pre></div>'
+						Html::rawElement(
+							'div',
+							[ 'class' => [ 'qqconnect-debug-info', 'cdx-message', 'cdx-message--warning' ] ],
+							Html::rawElement(
+								'div',
+								[ 'class' => 'cdx-message__content' ],
+								Html::element(
+									'strong',
+									[],
+									$this->msg( 'qqconnect-debug-title' )->text()
+								)
+									. Html::element( 'pre', [], $debugInfo )
+							)
+						)
 			);
 		}
 		$out->addReturnTo( Title::newMainPage() );
@@ -1178,7 +1237,7 @@ class SpecialQQConnectLogin extends SpecialPage {
 			$out->setPageTitleMsg( $this->msg( 'qqconnect-verify-bind-title' ) );
 			$out->addWikiMsg( 'qqconnect-verify-bind-intro' );
 
-			$form = HTMLForm::factory( 'ooui', $formDescriptor, $this->getContext() );
+			$form = HTMLForm::factory( 'codex', $formDescriptor, $this->getContext() );
 			$form->setSubmitTextMsg( 'qqconnect-link-form-submit' );
 			$form->setSubmitCallback( [ $this, 'onVerifyBindSubmit' ] );
 			$form->show();

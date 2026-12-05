@@ -142,6 +142,35 @@ state 存 session 防 CSRF。openid 作为稳定标识(非昵称)。
   - 简化 `ResourceModules` 配置(FileModule 是默认),添加 `remoteExtPath`
 - [x] 9.4 git 提交
 
+### 阶段10:MediaWiki 1.47 现代化 ✅
+- [x] 10.1 移除 jQuery UI / `mediawiki.ui`
+  - `resources/qqconnect.js` 改写为原生 ES module(`packageFiles`),不再依赖 jQuery,也不再使用 `mw-ui-*`
+  - `resources/qqconnect.css` 全部改用 Codex design tokens(`--color-*`、`--border-color-*`、`--background-color-*`、`--font-size-*`、`--line-height-*`);间距/圆角因为 1.47 未作为 CSS 自定义属性输出,改用字面值
+  - 所有 `HTMLForm::factory( 'ooui', … )` 改为 `'codex'`(管理页、管理员页、链接表单、2FA 表单)
+  - 所有 `mw-ui-button` 链接改为 Codex `cdx-button` + `cdx-button--fake-button--enabled`(因为 `:enabled` 不匹配 `<a>`)
+  - 新增 `ext.QQConnect.codex` 模块(`CodexModule`,`codexComponents` 按需引入 `CdxButton`/`CdxCard`/`CdxInfoChip`/`CdxMessage`)
+- [x] 10.2 修复 `Special:QQConnectAdmin` 不在特殊页面列表中出现
+  - 根因:`SpecialPage::getDescription()` 使用 `strtolower( $this->mName )` 作为消息键(`qqconnectadmin`),扩展未提供该消息时 `Message::isDisabled()` 为真,`Special:SpecialPages` 会**跳过**该条目
+  - 修复:在 `i18n/*.json` 中补齐 `qqconnectadmin`,`Special:QQConnectLogin` 同样补齐 `qqconnectlogin`
+  - 分组保持 `users`(「用户与权限」)
+- [x] 10.3 为 `Special:CreateAccount` 增加 QQ 入口
+  - `HookHandler::onAuthChangeFormFields()` 现在同时处理 `AuthManager::ACTION_CREATE`(仅匿名用户)
+  - 渲染指向 `Special:QQConnectLogin?returnto=…` 的 Codex 主按钮 + 说明文案,`weight` 101 与登录页按钮位置对称
+  - 之所以不用 AuthManager 按钮:提交表单会先跑完整个建号流水线(含 ConfirmEdit 验证码),才会轮到 QQ 提供者;链接方式直接复用标准 QQ 登录流程
+  - 模块加载改由新的 `BeforePageDisplay` 钩子按页面进行(登录页 / 创建账号页 / 参数设置 / 两个特殊页面),不再给所有页面加样式
+- [x] 10.4 重做 `Special:QQConnect` 的展示与排版
+  - 使用 Codex 卡片(`cdx-card`)承载绑定状态:96px 头像(无头像时显示主题化的 QQ 占位图)、标题 + 状态 chip(`cdx-info-chip`)
+  - 详情以 `<dl>` 呈现:QQ 昵称、UnionID(带「复制」按钮,`navigator.clipboard` + `execCommand` 回退)、应用 ID、绑定时间(`<time datetime>`)、本站账号链接
+  - 操作区:主按钮「更换绑定的QQ账号」(progressive)、「解绑QQ账号」(destructive)
+  - 未绑定时展示提示卡片,`$wgQQConnectRequireBind` 开启时额外显示 `cdx-message--warning`
+  - 新增「关于QQ账号绑定」说明区与管理员导航(仅 `qqconnect-manage` 权限可见)
+  - 调试信息块改用 `cdx-message--warning`,不再内联样式
+- [x] 10.5 验证
+  - `php -l` 全部 PHP 文件通过
+  - 全部 i18n 文件(含 `qqq.json`)JSON 有效且键集一致
+  - 静态校验脚本(1034 条断言)通过:核心类/方法签名、HookRunner 参数个数、Codex 组件存在性、i18n 完整性、`var(--…)` 是否在运行时定义、无 `mw-ui-*`/OOUI 残留
+  - 冒烟测试:`Html::element`/`rawElement` 的 class 数组、`<dt>/<dd>/<code>`、`<time datetime>`、表格 `thead/th`、`data-*` 属性、Codex 模块实例化与组件解析、全部扩展类可通过 autoloader 加载
+
 ## 六、后续可改进项(未实现)
 - [ ] 单元测试(PHPUnit)
 - [ ] QQ OpenID unionid 支持(跨应用统一身份)
