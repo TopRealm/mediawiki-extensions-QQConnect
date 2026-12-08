@@ -6,10 +6,13 @@
  * plus the Codex component classes that the ext.QQConnect.codex module provides.
  * No jQuery UI / mediawiki.ui ("mw-ui-*") classes are used.
  *
- * The login button is rendered by CodexHTMLForm, which automatically adds
- * cdx-button, cdx-button--action-progressive and cdx-button--weight-primary to
- * the <button> element. Our custom qqconnect-login-button class (set via
- * AuthChangeFormFields) is used ONLY for the icon injection.
+ * The login button is rendered by the core auth form (CodexHTMLForm on
+ * MediaWiki 1.47+): cdx-button is added automatically, while the
+ * progressive/primary look comes from the flags set in
+ * HookHandler::onAuthChangeFormFields. Our custom qqconnect-login-button class
+ * (set via AuthChangeFormFields cssclass) is used ONLY for the icon injection.
+ * In Codex forms cssclass lands on the field wrapper <div class="cdx-field">,
+ * not on the <button> itself.
  *
  * QQ and the QQ logo are trademarks of Tencent Holdings Limited.
  * See README.md for full attribution.
@@ -20,8 +23,14 @@
 /* QQ logo icon injected before the button text.
  * Uses mask-image so the icon colour inherits from the button's text colour
  * (white on a filled progressive button). The SVG (SimpleIconsQq.svg) is a
- * monochrome QQ logo from Simple Icons (CC0). */
+ * monochrome QQ logo from Simple Icons (CC0).
+ *
+ * The login button needs two selectors: the legacy HTML/OOUI renderers put
+ * cssclass on the <button> itself (compound selector), while CodexHTMLForm
+ * puts it on the field wrapper <div> (descendant selector). The signup entry
+ * is a plain <a> carrying qqconnect-qq-button directly. */
 .mw-htmlform-submit.qqconnect-login-button::before,
+.qqconnect-login-button .mw-htmlform-submit::before,
 .qqconnect-qq-button::before {
 	content: '';
 	display: inline-block;

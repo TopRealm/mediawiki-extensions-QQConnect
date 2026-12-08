@@ -75,8 +75,8 @@ class HookHandler {
 	 * entry to the account creation form.
 	 *
 	 * On the login form the button itself is provided by
-	 * QQLoginAuthenticationRequest; here we only tune its position and add the
-	 * class used for the QQ icon.
+	 * QQLoginAuthenticationRequest; here we tune its position and appearance
+	 * and add the class used for the QQ icon.
 	 *
 	 * On the account creation form we cannot reuse the AuthManager button: a
 	 * submitted button would run the whole account creation pipeline (including
@@ -97,15 +97,18 @@ class HookHandler {
 	) {
 		if ( $action === AuthManager::ACTION_LOGIN ) {
 			// Position the QQ login button next to the standard "Log in"
-			// button. IMPORTANT: only set qqconnect-login-button in cssclass.
-			// The Codex classes (cdx-button, cdx-button--action-progressive,
-			// cdx-button--weight-primary) are added automatically by
-			// CodexHTMLForm to the <button> element. Putting them in cssclass
-			// would ALSO add them to the wrapper <div> and break the layout.
+			// button and match its progressive/primary look (the same flags
+			// HTMLForm uses for the default submit button). The
+			// qqconnect-login-button cssclass is only for the QQ icon: in
+			// Codex forms cssclass lands on the field wrapper <div>, not on
+			// the <button>, so the stylesheet targets it as an ancestor.
+			// Never put cdx-button classes in cssclass — they would end up
+			// on the wrapper <div> and break the layout.
 			$key = QQLoginAuthenticationRequest::BUTTON_NAME;
 			if ( isset( $formDescriptor[$key] ) ) {
 				$formDescriptor[$key]['weight'] = 101;
 				$formDescriptor[$key]['cssclass'] = 'qqconnect-login-button';
+				$formDescriptor[$key]['flags'] = [ 'primary', 'progressive' ];
 			}
 			return;
 		}
