@@ -16,6 +16,7 @@ use MediaWiki\User\UserFactory;
 use Wikimedia\Rdbms\IDatabase;
 use Wikimedia\Rdbms\ILoadBalancer;
 use Wikimedia\Rdbms\IReadableDatabase;
+use Wikimedia\Rdbms\Platform\ISQLPlatform;
 
 class QQStore {
 
@@ -203,19 +204,62 @@ class QQStore {
 	}
 
 	/**
-	 * List all bindings, optionally filtered by a username prefix.
+	 * Build the WHERE conditions for a binding search.
 	 *
-	 * @param string|null $usernamePrefix
+	 * Every non-empty term is matched against the wiki username, the QQ
+	 * nickname and the QQ UnionID, so a single box can find a binding by any
+	 * of the three. Terms are ANDed together; each term matches if it appears
+	 * anywhere (substring) in any of the three columns.
+	 *
+	 * @param IReadableDatabase $db
+	 * @param string[] $terms Already-trimmed, non-empty search terms.
+	 * @return array Conditions suitable for IReadableDatabase::select().
+	 */
+	public function buildSearchConds( IReadableDatabase $db, array $terms ): array {
+		$conds = [];
+		foreach ( $terms as $term ) {
+			$like = $db->buildLike( $db->anyString(), $term, $db->anyString() );
+			$conds[] = $db->makeList(
+				[
+					'user_name' . $like,
+					'qqc_nickname' . $like,
+					'qqc_unionid' . $like,
+				],
+				ISQLPlatform::LIST_OR
+			);
+		}
+		return $conds;
+	}
+
+	/**
+	 * Split a raw search string into individual terms.
+	 *
+	 * Whitespace-separated, empty terms removed.
+	 *
+	 * @param string|null $search
+	 * @return string[]
+	 */
+	public static function splitSearchTerms( ?string $search ): array {
+		if ( $search === null ) {
+			return [];
+		}
+		$terms = preg_split( '/\s+/u', trim( $search ), -1, PREG_SPLIT_NO_EMPTY );
+		return $terms ?: [];
+	}
+
+	/**
+	 * List bindings, optionally filtered by a free-text search over the wiki
+	 * username, the QQ nickname and the QQ UnionID.
+	 *
+	 * @param string|null $search Whitespace-separated search terms; every term
+	 *   must match at least one of username / nickname / UnionID.
 	 * @param int $limit
 	 * @param int $offset
-	 * @return array List of associative rows joined with user table.
+	 * @return array List of associative rows joined with the user table.
 	 */
-	public function listBindings( ?string $usernamePrefix = null, int $limit = 100, int $offset = 0 ): array {
+	public function listBindings( ?string $search = null, int $limit = 100, int $offset = 0 ): array {
 		$db = $this->getReplicaDb();
-		$conds = [];
-		if ( $usernamePrefix !== null && $usernamePrefix !== '' ) {
-			$conds[] = 'user_name ' . $db->buildLike( $usernamePrefix, $db->anyString() );
-		}
+		$conds = $this->buildSearchConds( $db, self::splitSearchTerms( $search ) );
 		$res = $db->select(
 			[ self::TABLE, 'user' ],
 			[
@@ -241,5 +285,24 @@ class QQStore {
 			$rows[] = (array)$row;
 		}
 		return $rows;
+	}
+
+	/**
+	 * Count bindings matching a free-text search.
+	 *
+	 * @param string|null $search
+	 * @return int
+	 */
+	public function countBindings( ?string $search = null ): int {
+		$db = $this->getReplicaDb();
+		$conds = $this->buildSearchConds( $db, self::splitSearchTerms( $search ) );
+		return $db->selectRowCount(
+			[ self::TABLE, 'user' ],
+			'*',
+			$conds,
+			__METHOD__,
+			[],
+			[ 'user' => [ 'INNER JOIN', [ 'user_id = qqc_user' ] ] ]
+		);
 	}
 }

@@ -220,6 +220,7 @@ class HookHandler {
 				break;
 			case 'QQConnectAdmin':
 				$out->addModuleStyles( [ 'ext.QQConnect.styles', 'ext.QQConnect.codex' ] );
+				$out->addModules( 'ext.QQConnect.admin.scripts' );
 				break;
 		}
 	}

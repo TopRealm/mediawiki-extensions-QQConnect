@@ -1,10 +1,12 @@
 <?php
 /**
- * Special:QQConnectAdmin — adminstrator page for managing QQ bindings.
+ * Special:QQConnectAdmin — administrator page for managing QQ bindings.
  *
  * Requires the 'qqconnect-manage' right. Lets an administrator:
- *  - List all QQ bindings (user, openid, nickname, bound time).
- *  - Search by username prefix.
+ *  - Browse every QQ binding (user, UnionID, nickname, bound time) with
+ *    sortable columns and pagination.
+ *  - Search by wiki username, QQ nickname or QQ UnionID (substring match;
+ *    multiple whitespace-separated terms are ANDed).
  *  - Force-unbind a QQ from any user.
  *
  * Force-unbind only deletes the qqconnect_users row; it does not touch the
@@ -13,16 +15,20 @@
 
 namespace MediaWiki\Extension\QQConnect\Special;
 
-use ErrorPageError;
 use HTMLForm;
+use MediaWiki\Extension\QQConnect\Pager\QQConnectBindingsPager;
 use MediaWiki\Extension\QQConnect\QQConnectConfig;
 use MediaWiki\Extension\QQConnect\QQStore;
 use MediaWiki\Html\Html;
+use MediaWiki\Parser\ParserOptions;
 use MediaWiki\SpecialPage\SpecialPage;
-use PermissionsError;
+use MediaWiki\User\UserFactory;
 use StatusValue;
 
 class SpecialQQConnectAdmin extends SpecialPage {
+
+	/** Session key for the one-shot result message shown after a redirect. */
+	private const SESSION_KEY_RESULT = 'QQConnect:adminResult';
 
 	/** @var QQConnectConfig */
 	private $config;
@@ -30,13 +36,18 @@ class SpecialQQConnectAdmin extends SpecialPage {
 	/** @var QQStore */
 	private $store;
 
+	/** @var UserFactory */
+	private $userFactory;
+
 	public function __construct(
 		QQConnectConfig $config,
-		QQStore $store
+		QQStore $store,
+		UserFactory $userFactory
 	) {
 		parent::__construct( 'QQConnectAdmin' );
 		$this->config = $config;
 		$this->store = $store;
+		$this->userFactory = $userFactory;
 	}
 
 	/** @inheritDoc */
@@ -57,188 +68,207 @@ class SpecialQQConnectAdmin extends SpecialPage {
 	 */
 	public function execute( $subPage ) {
 		$this->setHeaders();
-		// Permission check (uses the restriction passed to the constructor).
 		$this->checkPermissions();
 		$this->checkReadOnly();
-		$this->getOutput()->addModuleStyles( [
+
+		$out = $this->getOutput();
+		$out->addModuleStyles( [
 			'ext.QQConnect.styles',
 			'ext.QQConnect.codex',
 		] );
 
-		$request = $this->getRequest();
-
-		// Handle force-unbind.
-		if ( $request->getRawVal( 'action' ) === 'unbind' ) {
+		if ( $this->getRequest()->getRawVal( 'action' ) === 'unbind' ) {
 			$this->handleAdminUnbind();
 			return;
 		}
 
-		// Show the list + search form.
 		$this->showList();
 	}
 
 	/**
-	 * Show the list of bindings with a search form.
+	 * Show the search form, any pending result message, and the paged table.
 	 */
 	private function showList() {
 		$out = $this->getOutput();
 		$out->setPageTitleMsg( $this->msg( 'qqconnect-special-admin-title' ) );
 		$out->addWikiMsg( 'qqconnect-special-admin-intro' );
 
-		// Search form.
+		$this->showResultMessage();
+
+		$search = trim( $this->getRequest()->getText( 'search', '' ) );
+
+		$out->addHTML( Html::openElement( 'div', [ 'class' => 'qqconnect-admin' ] ) );
+		$out->addHTML( $this->getSearchFormHtml( $search ) );
+		$out->addHTML( $this->getSummaryHtml( $search ) );
+		$this->showTable( $search );
+		$out->addHTML( Html::closeElement( 'div' ) );
+	}
+
+	/**
+	 * Render the search form.
+	 *
+	 * The form is a plain GET form: submitting it just reloads the page with a
+	 * `search` query parameter, so no submit callback is needed.
+	 *
+	 * The field is a plain `text` field rather than core's `user` field.
+	 * HTMLUserTextField forces the `mediawiki.userSuggest` module and the
+	 * `mw-autocomplete-user` class, and in a Codex form that class lands on the
+	 * field wrapper <div> as well as on the <input>, so core's
+	 * `$('.mw-autocomplete-user').suggestions()` would also attach a broken
+	 * instance to the wrapper. Instead we set our own class and wire the same
+	 * allusers-backed suggestions widget to the <input> in
+	 * ext.QQConnect.admin.scripts (resources/qqconnectadmin.js). That module
+	 * depends on core's maintained, non-deprecated jquery.suggestions plugin;
+	 * keeping the dependency isolated here means the dependency-free
+	 * ext.QQConnect.scripts (clipboard helper on Special:QQConnect) never
+	 * pulls jQuery in.
+	 *
+	 * @param string $search
+	 * @return string HTML
+	 */
+	private function getSearchFormHtml( string $search ): string {
 		$formDescriptor = [
 			'search' => [
 				'type' => 'text',
 				'name' => 'search',
 				'label-message' => 'qqconnect-admin-search',
-				'default' => $this->getRequest()->getVal( 'search', '' ),
+				'help-message' => 'qqconnect-admin-search-help',
+				// Must not be `required`: an empty box means "list everything".
+				'default' => $search,
+				'placeholder-message' => 'qqconnect-admin-search-placeholder',
+				// CodexHTMLForm copies cssclass onto both the field wrapper
+				// <div> and the <input>, so CSS and qqconnectadmin.js both
+				// scope to `input`.
+				'cssclass' => 'qqconnect-admin-search-input',
+				'autofocus' => true,
+				'size' => 45,
 			],
 		];
+
 		$form = HTMLForm::factory( 'codex', $formDescriptor, $this->getContext() );
 		$form->setMethod( 'get' );
+		$form->setId( 'qqconnect-admin-search-form' );
 		$form->setSubmitTextMsg( 'qqconnect-admin-search-submit' );
-		// The form's submit callback isn't used since method=get; we just
-		// render it and read the query string.
+		// A GET form is never "submitted" server-side; the callback only exists
+		// because HTMLForm requires one.
 		$form->setSubmitCallback( static function () {
 			return false;
 		} );
-		$form->show();
+		// getHTML() requires the field data to be loaded. We never call
+		// trySubmit(), so no validation runs and nickname / UnionID queries
+		// are accepted.
+		$form->prepareForm();
 
-		// Load bindings.
-		$search = $this->getRequest()->getVal( 'search', '' );
-		$bindings = $this->store->listBindings( $search !== '' ? $search : null, 200 );
+		// Username autocomplete, wired up in qqconnectadmin.js.
+		$this->getOutput()->addModules( [ 'ext.QQConnect.admin.scripts' ] );
 
-		if ( !$bindings ) {
-			$out->addWikiMsg( 'qqconnect-admin-nobody' );
-			return;
-		}
-
-		// Render a table.
-		$headerCells = '';
-		foreach ( [
-			'qqconnect-admin-list-user',
-			'qqconnect-admin-list-openid',
-			'qqconnect-admin-list-nickname',
-			'qqconnect-admin-list-bound',
-			'qqconnect-admin-list-actions',
-		] as $msgKey ) {
-			$headerCells .= Html::element(
-				'th',
-				[ 'scope' => 'col' ],
-				$this->msg( $msgKey )->text()
-			);
-		}
-
-		$rows = '';
-		foreach ( $bindings as $row ) {
-			$username = $row['user_name'] ?? ( '#' . $row['qqc_user'] );
-			$unionid = $row['qqc_unionid'] ?? '';
-			$nickname = $row['qqc_nickname'] ?? '';
-			$boundTs = $row['qqc_bound_timestamp'] ?? '';
-			$boundDisplay = $boundTs
-				? $this->getLanguage()->userTimeAndDate( $boundTs, $this->getUser() )
-				: '';
-			$unbindUrl = $this->getPageTitle()->getLocalURL( [
-				'action' => 'unbind',
-				'user' => $row['qqc_user'],
-			] );
-
-			$rows .= Html::rawElement(
-				'tr',
-				[],
-				Html::element( 'td', [], $username )
-					. Html::rawElement(
-						'td',
-						[],
-						Html::element( 'code', [], $unionid )
-					)
-					. Html::element( 'td', [], $nickname )
-					. Html::element( 'td', [], $boundDisplay )
-					. Html::rawElement(
-						'td',
-						[],
-						Html::element(
-							'a',
-							[
-								'class' => [
-									'cdx-button',
-									'cdx-button--action-destructive',
-									'cdx-button--weight-primary',
-									'cdx-button--fake-button',
-									'cdx-button--fake-button--enabled',
-									'qqconnect-admin-unbind',
-								],
-								'href' => $unbindUrl,
-							],
-							$this->msg( 'qqconnect-admin-unbind' )->text()
-						)
-					)
-			);
-		}
-
-		$out->addHTML( Html::rawElement(
-			'table',
-			[ 'class' => [ 'wikitable', 'qqconnect-admin-table' ] ],
-			Html::rawElement( 'thead', [], Html::rawElement( 'tr', [], $headerCells ) )
-				. Html::rawElement( 'tbody', [], $rows )
-		) );
+		return Html::rawElement(
+			'div',
+			[ 'class' => 'qqconnect-admin-search' ],
+			$form->getHTML( false )
+		);
 	}
 
 	/**
-	 * Handle a force-unbind request, with confirmation.
+	 * Result count / active-filter summary shown above the table.
+	 *
+	 * @param string $search
+	 * @return string HTML
+	 */
+	private function getSummaryHtml( string $search ): string {
+		$total = $this->store->countBindings( $search !== '' ? $search : null );
+
+		$msg = $search !== ''
+			? $this->msg( 'qqconnect-admin-summary-search', $total, $search )
+			: $this->msg( 'qqconnect-admin-summary', $total );
+
+		$html = Html::element( 'p', [ 'class' => 'qqconnect-admin-summary' ], $msg->text() );
+
+		if ( $search !== '' ) {
+			$html .= Html::element(
+				'a',
+				[
+					'class' => [
+						'cdx-button',
+						'cdx-button--weight-quiet',
+						'cdx-button--size-small',
+						'cdx-button--fake-button',
+						'cdx-button--fake-button--enabled',
+						'qqconnect-admin-clear',
+					],
+					'href' => $this->getPageTitle()->getLocalURL(),
+				],
+				$this->msg( 'qqconnect-admin-search-clear' )->text()
+			);
+		}
+
+		return Html::rawElement( 'div', [ 'class' => 'qqconnect-admin-summary-row' ], $html );
+	}
+
+	/**
+	 * Paged, sortable table of bindings.
+	 *
+	 * @param string $search
+	 */
+	private function showTable( string $search ) {
+		$pager = new QQConnectBindingsPager(
+			$this->getContext(),
+			$this->store,
+			$this->userFactory,
+			$this->getPageTitle(),
+			$search
+		);
+
+		$this->getOutput()->addHTML( Html::openElement(
+			'div',
+			[ 'class' => 'qqconnect-admin-table' ]
+		) );
+		$this->getOutput()->addParserOutputContent(
+			$pager->getFullOutput(),
+			ParserOptions::newFromContext( $this->getContext() )
+		);
+		$this->getOutput()->addHTML( Html::closeElement( 'div' ) );
+	}
+
+	/**
+	 * Handle a force-unbind request, with a POST + CSRF-token confirmation.
 	 */
 	private function handleAdminUnbind() {
 		$request = $this->getRequest();
-		$userId = (int)$request->getInt( 'user' );
-		$confirmed = $request->getBool( 'confirm' );
+		$out = $this->getOutput();
+		$userId = $request->getInt( 'user' );
 
 		if ( !$userId ) {
-			$this->getOutput()->addWikiMsg( 'qqconnect-admin-nobody' );
+			$this->stashResult( 'error', 'qqconnect-admin-unbind-invalid' );
+			$out->redirect( $this->getPageTitle()->getFullURL() );
 			return;
 		}
 
-		$binding = $this->store->findBindingByUser( $userId );
-		if ( !$binding ) {
-			$this->getOutput()->addWikiMsg( 'qqconnect-admin-nobody' );
+		$targetUser = $this->userFactory->newFromId( $userId );
+		$username = $targetUser->isRegistered() ? $targetUser->getName() : '#' . $userId;
+
+		if ( !$request->wasPosted() ) {
+			// Step 1: GET from the table — show the confirmation form. Only
+			// this step needs to look the binding up, and a stale replica read
+			// here is harmless (the form is just a confirmation).
+			if ( !$this->store->findBindingByUser( $userId ) ) {
+				$this->stashResult( 'error', 'qqconnect-admin-unbind-not-bound', $userId );
+				$out->redirect( $this->getPageTitle()->getFullURL() );
+				return;
+			}
+			$this->showUnbindConfirmForm( $userId, $username );
 			return;
 		}
 
-		$userFactory = \MediaWiki\MediaWikiServices::getInstance()->getUserFactory();
-		$targetUser = $userFactory->newFromId( $userId );
-		$username = $targetUser->getName();
-
-		if ( !$confirmed ) {
-			$formDescriptor = [
-				'confirm_info' => [
-					'type' => 'info',
-					'default' => $this->msg( 'qqconnect-admin-unbind-confirm' )->params( $username )->text(),
-				],
-			];
-			$form = HTMLForm::factory( 'codex', $formDescriptor, $this->getContext() );
-			$form->setSubmitTextMsg( 'qqconnect-admin-unbind' );
-			$form->setSubmitDestructive();
-			$form->setSubmitCallback( [ $this, 'onAdminUnbindConfirm' ] );
-			// Pass the user id via a hidden field so it survives submission.
-			$form->addHiddenField( 'user', $userId );
-			$form->show();
+		// Step 2: POST from the confirmation form.
+		if ( !$this->getUser()->matchEditToken( $request->getVal( 'wpEditToken' ) ) ) {
+			$this->stashResult( 'error', 'qqconnect-admin-unbind-token' );
+			$out->redirect( $this->getPageTitle()->getFullURL() );
 			return;
 		}
 
-		$this->onAdminUnbindConfirm( [ 'user' => $userId ] );
-	}
-
-	/**
-	 * @param array $data
-	 * @return StatusValue
-	 */
-	public function onAdminUnbindConfirm( array $data ) {
-		$userId = (int)( $data['user'] ?? 0 );
-		if ( !$userId ) {
-			return StatusValue::newFatal( 'qqconnect-admin-nobody' );
-		}
-		$userFactory = \MediaWiki\MediaWikiServices::getInstance()->getUserFactory();
-		$targetUser = $userFactory->newFromId( $userId );
-		$username = $targetUser->getName();
+		// unbind() writes to the primary and reports whether a row was actually
+		// deleted, so it is authoritative — no replica read is involved.
 		$ok = $this->store->unbind( $userId );
 		if ( $ok ) {
 			$logEntry = new \ManualLogEntry( 'qqconnect', 'admin-unbind' );
@@ -246,11 +276,114 @@ class SpecialQQConnectAdmin extends SpecialPage {
 			$logEntry->setTarget( $targetUser->getUserPage() );
 			$logEntry->insert();
 
-			$this->getOutput()->addWikiMsg( 'qqconnect-admin-unbind-success', $username );
+			$this->stashResult( 'success', 'qqconnect-admin-unbind-success', $username );
 		} else {
-			$this->getOutput()->addWikiMsg( 'qqconnect-admin-nobody' );
+			$this->stashResult( 'error', 'qqconnect-admin-unbind-failed', $username );
 		}
-		$this->getOutput()->addReturnTo( $this->getPageTitle() );
-		return StatusValue::newGood();
+
+		$out->redirect( $this->getPageTitle()->getFullURL() );
+	}
+
+	/**
+	 * Confirmation form for a force-unbind. Posting it performs the unbind.
+	 *
+	 * The form is a real POST form with an edit token: the previous
+	 * implementation relied on `?action=unbind&confirm=1`, which HTMLForm never
+	 * submitted, so the "unbind" button silently did nothing.
+	 *
+	 * @param int $userId
+	 * @param string $username
+	 */
+	private function showUnbindConfirmForm( int $userId, string $username ) {
+		$out = $this->getOutput();
+		$out->setPageTitleMsg( $this->msg( 'qqconnect-admin-unbind-title' ) );
+
+		$out->addHTML( Html::rawElement(
+			'div',
+			[ 'class' => 'qqconnect-admin-confirm' ],
+			$this->getMessageHtml(
+				'warning',
+				$this->msg( 'qqconnect-admin-unbind-confirm' )->params( $username )->text()
+			)
+				. $this->getMessageHtml(
+					'error',
+					$this->msg( 'qqconnect-admin-unbind-warning' )->params( $username )->text()
+				)
+		) );
+
+		$formDescriptor = [
+			'confirm_info' => [
+				'type' => 'info',
+				'label-message' => 'qqconnect-admin-unbind-target',
+				'default' => $username,
+			],
+		];
+
+		$form = HTMLForm::factory( 'codex', $formDescriptor, $this->getContext() );
+		$form->setMethod( 'post' );
+		$form->setAction( $this->getPageTitle()->getLocalURL( [ 'action' => 'unbind' ] ) );
+		$form->setSubmitTextMsg( 'qqconnect-admin-unbind' );
+		$form->setSubmitDestructive();
+		$form->addHiddenField( 'user', $userId );
+		// Required so show() validates the token; the actual work happens in
+		// handleAdminUnbind() once the POST branch runs.
+		$form->setSubmitCallback( static function () {
+			return StatusValue::newGood();
+		} );
+		$form->show();
+	}
+
+	/**
+	 * Codex message box.
+	 *
+	 * @param string $variant One of 'warning', 'error', 'success', 'progressive'.
+	 * @param string $text
+	 * @return string HTML
+	 */
+	private function getMessageHtml( string $variant, string $text ): string {
+		return Html::rawElement(
+			'div',
+			[
+				'class' => [ 'cdx-message', "cdx-message--$variant", 'qqconnect-message' ],
+				'role' => $variant === 'error' ? 'alert' : 'status',
+			],
+			Html::element( 'span', [ 'class' => 'cdx-message__icon' ] )
+				. Html::element( 'div', [ 'class' => 'cdx-message__content' ], $text )
+		);
+	}
+
+	/**
+	 * Store a one-shot result message in the session so it survives the
+	 * post-redirect-get back to the list view.
+	 *
+	 * @param string $type 'success' or 'error'
+	 * @param string $msgKey
+	 * @param string|int ...$params
+	 */
+	private function stashResult( string $type, string $msgKey, ...$params ) {
+		$this->getRequest()->getSession()->set( self::SESSION_KEY_RESULT, [
+			'type' => $type,
+			'key' => $msgKey,
+			'params' => $params,
+		] );
+	}
+
+	/**
+	 * Render and clear the pending result message, if any.
+	 */
+	private function showResultMessage() {
+		$session = $this->getRequest()->getSession();
+		$result = $session->get( self::SESSION_KEY_RESULT );
+		if ( !$result ) {
+			return;
+		}
+		$session->remove( self::SESSION_KEY_RESULT );
+
+		$text = $this->msg( $result['key'] )->params( ...( $result['params'] ?? [] ) )->text();
+		$this->getOutput()->addHTML( Html::rawElement(
+			'div',
+			[ 'class' => 'qqconnect-admin-result' ],
+			$this->getMessageHtml( $result['type'] === 'error' ? 'error' : 'success', $text )
+		) );
 	}
 }

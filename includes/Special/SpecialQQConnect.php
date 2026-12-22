@@ -21,6 +21,7 @@ use MediaWiki\Extension\QQConnect\Auth\QQPrimaryAuthenticationProvider as P;
 use MediaWiki\Extension\QQConnect\QQClient;
 use MediaWiki\Extension\QQConnect\QQConnectConfig;
 use MediaWiki\Extension\QQConnect\QQStore;
+use MediaWiki\Extension\QQConnect\Util\NicknameNormalizer;
 use MediaWiki\Html\Html;
 use MediaWiki\Logger\LoggerFactory;
 use MediaWiki\MediaWikiServices;
@@ -139,7 +140,9 @@ class SpecialQQConnect extends SpecialPage {
 	 * @return string HTML
 	 */
 	private function getBoundCardHtml( array $binding ): string {
-		$nickname = (string)( $binding['qqc_nickname'] ?? '' );
+		$nickname = NicknameNormalizer::forDisplay(
+			isset( $binding['qqc_nickname'] ) ? (string)$binding['qqc_nickname'] : null
+		);
 		$unionid = (string)( $binding['qqc_unionid'] ?? '' );
 		$appid = (string)( $binding['qqc_appid'] ?? '' );
 		$avatar = (string)( $binding['qqc_avatar'] ?? '' );

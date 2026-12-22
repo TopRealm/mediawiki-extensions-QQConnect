@@ -89,7 +89,8 @@
 			"class": "MediaWiki\\Extension\\QQConnect\\Special\\SpecialQQConnectAdmin",
 			"services": [
 				"QQConnect.Config",
-				"QQConnect.Store"
+				"QQConnect.Store",
+				"UserFactory"
 			]
 		}
 	},
@@ -147,7 +148,10 @@
 				"CdxButton",
 				"CdxCard",
 				"CdxInfoChip",
-				"CdxMessage"
+				"CdxMessage",
+				"CdxSelect",
+				"CdxTable",
+				"CdxTextInput"
 			],
 			"codexStyleOnly": true,
 			"dependencies": [
@@ -162,6 +166,17 @@
 				"qqconnect-manage-copy",
 				"qqconnect-manage-copy-done",
 				"qqconnect-manage-copy-failed"
+			],
+			"localBasePath": "resources",
+			"remoteExtPath": "QQConnect/resources"
+		},
+		"ext.QQConnect.admin.scripts": {
+			"packageFiles": [
+				"qqconnectadmin.js"
+			],
+			"dependencies": [
+				"jquery.suggestions",
+				"mediawiki.api"
 			],
 			"localBasePath": "resources",
 			"remoteExtPath": "QQConnect/resources"

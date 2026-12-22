@@ -37,6 +37,7 @@ use MediaWiki\Extension\QQConnect\QQClient;
 use MediaWiki\Extension\QQConnect\QQConnectConfig;
 use MediaWiki\Extension\QQConnect\QQConnectException;
 use MediaWiki\Extension\QQConnect\QQStore;
+use MediaWiki\Extension\QQConnect\Util\NicknameNormalizer;
 use MediaWiki\Extension\QQConnect\Util\UsernameCleaner;
 use MediaWiki\Html\Html;
 use MediaWiki\Logger\LoggerFactory;
@@ -409,7 +410,7 @@ class SpecialQQConnectLogin extends SpecialPage {
 			return;
 		}
 
-		$nickname = (string)( $userInfo['nickname'] ?? '' );
+		$nickname = NicknameNormalizer::normalize( (string)( $userInfo['nickname'] ?? '' ) );
 		$avatar = QQClient::pickAvatar( $userInfo );
 		$appid = $this->config->getAppId();
 

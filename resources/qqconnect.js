@@ -1,8 +1,11 @@
 /**
  * QQConnect extension client-side helpers.
  *
- * This is a ResourceLoader ES module (registered via packageFiles), so it uses
- * plain DOM APIs and needs no jQuery or mediawiki.ui widgets.
+ * This is a ResourceLoader ES module (registered via packageFiles). It is
+ * deliberately dependency-free: plain DOM APIs only, no jQuery and no
+ * mediawiki.ui / OOUI widgets. Admin-page username autocomplete lives in
+ * ext.QQConnect.admin.scripts (qqconnectadmin.js) instead, so this module is
+ * never forced to pull jQuery into Special:QQConnect.
  *
  * - Adds a "Copy" affordance next to the QQ UnionID on Special:QQConnect.
  */
@@ -73,8 +76,12 @@ function initCopyButtons( root ) {
 	} );
 }
 
-if ( document.readyState === 'loading' ) {
-	document.addEventListener( 'DOMContentLoaded', () => initCopyButtons( document ) );
-} else {
+function init() {
 	initCopyButtons( document );
+}
+
+if ( document.readyState === 'loading' ) {
+	document.addEventListener( 'DOMContentLoaded', init );
+} else {
+	init();
 }

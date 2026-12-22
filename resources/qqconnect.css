@@ -250,17 +250,174 @@
 }
 
 /* ---- Admin page table ---- */
-.qqconnect-admin-table {
-	margin-top: 16px;
+.qqconnect-admin {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
 }
 
-.qqconnect-admin-table code {
-	word-break: break-all;
+/* Search form: label on its own line, input and submit button on one row,
+ * help text below.
+ *
+ * CodexHTMLForm renders the form as
+ *   <form class="mw-htmlform mw-htmlform-codex">
+ *     <div class="cdx-field">
+ *       <div class="cdx-label">…</div>
+ *       <div class="cdx-field__control">…</div>
+ *       <div class="cdx-field__help-text">…</div>
+ *     </div>
+ *     <div class="mw-htmlform-submit-buttons">…</div>
+ *   </form>
+ * so the buttons are a sibling of the field, not of the input. Using
+ * `display: contents` on the field wrapper promotes its children to flex
+ * items of the form, which lets the button share a row with the input while
+ * the label and help text still get their own full-width rows.
+ * Browsers without `display: contents` fall back to the default stacked
+ * layout, which is still perfectly usable. */
+.qqconnect-admin-search .mw-htmlform-codex {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	gap: 8px 12px;
+	max-width: none;
+}
+
+.qqconnect-admin-search .mw-htmlform-codex > .cdx-field {
+	display: contents;
+}
+
+.qqconnect-admin-search .mw-htmlform-codex > .cdx-field > .cdx-label {
+	flex: 1 1 100%;
+	order: 1;
+}
+
+.qqconnect-admin-search .mw-htmlform-codex > .cdx-field > .cdx-field__control {
+	flex: 1 1 24em;
+	min-width: 0;
+	order: 2;
+}
+
+/* The submit button must sit next to the input rather than on its own row. */
+.qqconnect-admin-search .mw-htmlform-submit-buttons {
+	flex: 0 0 auto;
+	margin-top: 0;
+	order: 3;
+}
+
+.qqconnect-admin-search .mw-htmlform-codex > .cdx-field > .cdx-field__help-text {
+	flex: 1 1 100%;
+	order: 4;
+	margin: 0;
+}
+
+.qqconnect-admin-search .mw-htmlform-codex > .cdx-field > .cdx-field__validation-message {
+	flex: 1 1 100%;
+	order: 5;
+}
+
+.qqconnect-admin-search .cdx-text-input {
+	max-width: 100%;
+}
+
+/* jQuery.suggestions dropdown. Core's jquery.suggestions.less hardcodes
+ * light-mode colours; re-theme with Codex tokens so it works in dark mode. */
+.qqconnect-admin-search .suggestions {
+	z-index: 1099;
+}
+
+.qqconnect-admin-search .suggestions-results {
+	background-color: var(--background-color-base-fixed, #fff);
+	border-color: var(--border-color-base, #a2a9b1);
+}
+
+.qqconnect-admin-search .suggestions-result {
+	color: var(--color-base, #202122);
+}
+
+.qqconnect-admin-search .suggestions-result-current {
+	background-color: var(--background-color-progressive, #3366cc);
+	color: var(--color-inverted-fixed, #fff);
+}
+
+.qqconnect-admin-search .suggestions-special {
+	background-color: var(--background-color-base-fixed, #fff);
+	border-color: var(--border-color-base, #a2a9b1);
+	color: var(--color-subtle, #54595d);
+}
+
+/* Summary row: count on the left, "clear search" on the right. */
+.qqconnect-admin-summary-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 16px;
+}
+
+.qqconnect-admin-summary {
+	margin: 0;
+	color: var(--color-subtle, #54595d);
 	font-size: var(--font-size-small, 0.875rem);
+}
+
+/* Result / confirmation messages must be noticeable. */
+.qqconnect-admin-result .cdx-message,
+.qqconnect-admin-confirm .cdx-message {
+	margin: 0;
+}
+
+.qqconnect-admin-confirm {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	margin-bottom: 16px;
+}
+
+.qqconnect-admin-table {
+	margin: 0;
+}
+
+.qqconnect-admin-table .qqconnect-admin-user {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+}
+
+.qqconnect-admin-table .qqconnect-admin-avatar,
+.qqconnect-admin-table .qqconnect-admin-avatar-fallback {
+	flex-shrink: 0;
+	width: 32px;
+	height: 32px;
+	border: 1px solid var(--border-color-subtle, #c8ccd1);
+	border-radius: 50%;
+	object-fit: cover;
+	background-color: var(--background-color-interactive-subtle, #f8f9fa);
+}
+
+.qqconnect-admin-table .qqconnect-admin-avatar-fallback {
+	display: inline-block;
+}
+
+.qqconnect-admin-table .qqconnect-admin-nickname {
+	overflow-wrap: anywhere;
+}
+
+.qqconnect-admin-table .qqconnect-admin-unionid {
+	display: inline-block;
+	max-width: 18em;
+	padding: 2px 4px;
+	background-color: var(--background-color-interactive-subtle, #f8f9fa);
+	border-radius: 2px;
+	font-size: var(--font-size-small, 0.875rem);
+	word-break: break-all;
+}
+
+.qqconnect-admin-table .qqconnect-admin-cell--qqc_bound_timestamp {
+	white-space: nowrap;
 }
 
 .qqconnect-admin-table .qqconnect-admin-unbind {
-	font-size: var(--font-size-small, 0.875rem);
+	white-space: nowrap;
 }
 
 /* ---- Choose page (Special:QQConnectLogin) ---- */
