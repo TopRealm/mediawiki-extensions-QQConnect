@@ -170,12 +170,24 @@
 			"localBasePath": "resources",
 			"remoteExtPath": "QQConnect/resources"
 		},
-		"ext.QQConnect.admin.scripts": {
+		"ext.QQConnect.search": {
+			"class": "MediaWiki\\ResourceLoader\\CodexModule",
+			"codexComponents": [
+				"CdxField",
+				"CdxLookup"
+			],
 			"packageFiles": [
-				"qqconnectadmin.js"
+				"qqconnectsearch.js",
+				"QQConnectSearchForm.vue",
+				{
+					"name": "icons.json",
+					"callback": "MediaWiki\\ResourceLoader\\CodexModule::getIcons",
+					"callbackParam": [
+						"cdxIconSearch"
+					]
+				}
 			],
 			"dependencies": [
-				"jquery.suggestions",
 				"mediawiki.api"
 			],
 			"localBasePath": "resources",

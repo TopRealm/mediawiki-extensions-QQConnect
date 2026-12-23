@@ -3,9 +3,11 @@
  *
  * This is a ResourceLoader ES module (registered via packageFiles). It is
  * deliberately dependency-free: plain DOM APIs only, no jQuery and no
- * mediawiki.ui / OOUI widgets. Admin-page username autocomplete lives in
- * ext.QQConnect.admin.scripts (qqconnectadmin.js) instead, so this module is
- * never forced to pull jQuery into Special:QQConnect.
+ * mediawiki.ui / OOUI widgets.
+ *
+ * The admin-page user lookup lives in its own module, ext.QQConnect.search
+ * (a CodexModule Vue app using CdxLookup), loaded only on
+ * Special:QQConnectAdmin, so this module stays jQuery-free.
  *
  * - Adds a "Copy" affordance next to the QQ UnionID on Special:QQConnect.
  */

@@ -20,6 +20,7 @@ use MediaWiki\Extension\QQConnect\Pager\QQConnectBindingsPager;
 use MediaWiki\Extension\QQConnect\QQConnectConfig;
 use MediaWiki\Extension\QQConnect\QQStore;
 use MediaWiki\Html\Html;
+use MediaWiki\MainConfigNames;
 use MediaWiki\Parser\ParserOptions;
 use MediaWiki\SpecialPage\SpecialPage;
 use MediaWiki\User\UserFactory;
@@ -107,65 +108,61 @@ class SpecialQQConnectAdmin extends SpecialPage {
 	/**
 	 * Render the search form.
 	 *
-	 * The form is a plain GET form: submitting it just reloads the page with a
-	 * `search` query parameter, so no submit callback is needed.
+	 * The input is a Codex `CdxLookup` rendered by the Vue app in
+	 * ext.QQConnect.search (resources/QQConnectSearchForm.vue). That is the
+	 * same component core uses for the username lookup in Special:Block's
+	 * Codex form, so the dropdown matches MediaWiki's other user lookup
+	 * fields instead of the legacy jquery.suggestions box. Suggestions come
+	 * from action=query&list=allusers; the field itself accepts free text, so
+	 * nickname and UnionID searches still work.
 	 *
-	 * The field is a plain `text` field rather than core's `user` field.
-	 * HTMLUserTextField forces the `mediawiki.userSuggest` module and the
-	 * `mw-autocomplete-user` class, and in a Codex form that class lands on the
-	 * field wrapper <div> as well as on the <input>, so core's
-	 * `$('.mw-autocomplete-user').suggestions()` would also attach a broken
-	 * instance to the wrapper. Instead we set our own class and wire the same
-	 * allusers-backed suggestions widget to the <input> in
-	 * ext.QQConnect.admin.scripts (resources/qqconnectadmin.js). That module
-	 * depends on core's maintained, non-deprecated jquery.suggestions plugin;
-	 * keeping the dependency isolated here means the dependency-free
-	 * ext.QQConnect.scripts (clipboard helper on Special:QQConnect) never
-	 * pulls jQuery in.
+	 * The form is a plain GET form: submitting it just reloads the page with a
+	 * `search` query parameter.
 	 *
 	 * @param string $search
 	 * @return string HTML
 	 */
 	private function getSearchFormHtml( string $search ): string {
-		$formDescriptor = [
-			'search' => [
-				'type' => 'text',
-				'name' => 'search',
-				'label-message' => 'qqconnect-admin-search',
-				'help-message' => 'qqconnect-admin-search-help',
-				// Must not be `required`: an empty box means "list everything".
-				'default' => $search,
-				'placeholder-message' => 'qqconnect-admin-search-placeholder',
-				// CodexHTMLForm copies cssclass onto both the field wrapper
-				// <div> and the <input>, so CSS and qqconnectadmin.js both
-				// scope to `input`.
-				'cssclass' => 'qqconnect-admin-search-input',
-				'autofocus' => true,
-				'size' => 45,
-			],
-		];
+		$title = $this->getPageTitle();
+		$config = $this->getConfig();
+		$articlePath = $config->get( MainConfigNames::ArticlePath );
+		// Mirror HTMLForm::getAction(): with a query-string article path
+		// (e.g. index.php?title=$1) a GET form would drop the title, so post
+		// to the script path and pass the title in a hidden field instead.
+		$useScript = is_string( $articlePath ) && str_contains( $articlePath, '?' );
+		$action = $useScript
+			? $config->get( MainConfigNames::Script )
+			: $title->getLocalURL();
+		$hiddenTitle = $useScript
+			? Html::hidden( 'title', $title->getPrefixedText() )
+			: '';
 
-		$form = HTMLForm::factory( 'codex', $formDescriptor, $this->getContext() );
-		$form->setMethod( 'get' );
-		$form->setId( 'qqconnect-admin-search-form' );
-		$form->setSubmitTextMsg( 'qqconnect-admin-search-submit' );
-		// A GET form is never "submitted" server-side; the callback only exists
-		// because HTMLForm requires one.
-		$form->setSubmitCallback( static function () {
-			return false;
-		} );
-		// getHTML() requires the field data to be loaded. We never call
-		// trySubmit(), so no validation runs and nickname / UnionID queries
-		// are accepted.
-		$form->prepareForm();
+		$mountPoint = Html::element( 'div', [
+			'id' => 'qqconnect-admin-search-app',
+			'class' => 'qqconnect-admin-search-app',
+			'data-name' => 'search',
+			'data-initial-search' => $search,
+			'data-label' => $this->msg( 'qqconnect-admin-search' )->text(),
+			'data-placeholder' => $this->msg( 'qqconnect-admin-search-placeholder' )->text(),
+			'data-help' => $this->msg( 'qqconnect-admin-search-help' )->text(),
+			'data-submit-label' => $this->msg( 'qqconnect-admin-search-submit' )->text(),
+		] );
 
-		// Username autocomplete, wired up in qqconnectadmin.js.
-		$this->getOutput()->addModules( [ 'ext.QQConnect.admin.scripts' ] );
+		$this->getOutput()->addModules( [ 'ext.QQConnect.search' ] );
 
 		return Html::rawElement(
 			'div',
 			[ 'class' => 'qqconnect-admin-search' ],
-			$form->getHTML( false )
+			Html::rawElement(
+				'form',
+				[
+					'id' => 'qqconnect-admin-search-form',
+					'class' => 'qqconnect-admin-search-form',
+					'method' => 'get',
+					'action' => $action,
+				],
+				$hiddenTitle . $mountPoint
+			)
 		);
 	}
 

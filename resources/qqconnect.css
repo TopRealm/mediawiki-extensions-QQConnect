@@ -256,93 +256,36 @@
 	gap: 16px;
 }
 
-/* Search form: label on its own line, input and submit button on one row,
- * help text below.
- *
- * CodexHTMLForm renders the form as
- *   <form class="mw-htmlform mw-htmlform-codex">
- *     <div class="cdx-field">
- *       <div class="cdx-label">…</div>
- *       <div class="cdx-field__control">…</div>
- *       <div class="cdx-field__help-text">…</div>
- *     </div>
- *     <div class="mw-htmlform-submit-buttons">…</div>
- *   </form>
- * so the buttons are a sibling of the field, not of the input. Using
- * `display: contents` on the field wrapper promotes its children to flex
- * items of the form, which lets the button share a row with the input while
- * the label and help text still get their own full-width rows.
- * Browsers without `display: contents` fall back to the default stacked
- * layout, which is still perfectly usable. */
-.qqconnect-admin-search .mw-htmlform-codex {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: flex-start;
-	gap: 8px 12px;
-	max-width: none;
-}
-
-.qqconnect-admin-search .mw-htmlform-codex > .cdx-field {
-	display: contents;
-}
-
-.qqconnect-admin-search .mw-htmlform-codex > .cdx-field > .cdx-label {
-	flex: 1 1 100%;
-	order: 1;
-}
-
-.qqconnect-admin-search .mw-htmlform-codex > .cdx-field > .cdx-field__control {
-	flex: 1 1 24em;
-	min-width: 0;
-	order: 2;
-}
-
-/* The submit button must sit next to the input rather than on its own row. */
-.qqconnect-admin-search .mw-htmlform-submit-buttons {
-	flex: 0 0 auto;
-	margin-top: 0;
-	order: 3;
-}
-
-.qqconnect-admin-search .mw-htmlform-codex > .cdx-field > .cdx-field__help-text {
-	flex: 1 1 100%;
-	order: 4;
+/* Search form: the Codex CdxLookup field (rendered by Vue from
+ * ext.QQConnect.search) with the submit button on the same row as the input.
+ * The lookup and button live inside .cdx-field__control, so the label stays
+ * above and the help text below without any layout hacks. */
+.qqconnect-admin-search-form {
 	margin: 0;
 }
 
-.qqconnect-admin-search .mw-htmlform-codex > .cdx-field > .cdx-field__validation-message {
-	flex: 1 1 100%;
-	order: 5;
+.qqconnect-admin-search .cdx-field {
+	margin-top: 0;
 }
 
-.qqconnect-admin-search .cdx-text-input {
-	max-width: 100%;
+.qqconnect-admin-search-input-row {
+	display: flex;
+	align-items: flex-start;
+	gap: 12px;
 }
 
-/* jQuery.suggestions dropdown. Core's jquery.suggestions.less hardcodes
- * light-mode colours; re-theme with Codex tokens so it works in dark mode. */
-.qqconnect-admin-search .suggestions {
-	z-index: 1099;
+.qqconnect-admin-search-input-row .cdx-lookup {
+	flex: 1 1 auto;
+	min-width: 0;
 }
 
-.qqconnect-admin-search .suggestions-results {
-	background-color: var(--background-color-base-fixed, #fff);
-	border-color: var(--border-color-base, #a2a9b1);
+.qqconnect-admin-search-input-row .cdx-text-input {
+	width: 100%;
+	min-width: 0;
 }
 
-.qqconnect-admin-search .suggestions-result {
-	color: var(--color-base, #202122);
-}
-
-.qqconnect-admin-search .suggestions-result-current {
-	background-color: var(--background-color-progressive, #3366cc);
-	color: var(--color-inverted-fixed, #fff);
-}
-
-.qqconnect-admin-search .suggestions-special {
-	background-color: var(--background-color-base-fixed, #fff);
-	border-color: var(--border-color-base, #a2a9b1);
-	color: var(--color-subtle, #54595d);
+.qqconnect-admin-search-submit {
+	flex: 0 0 auto;
 }
 
 /* Summary row: count on the left, "clear search" on the right. */

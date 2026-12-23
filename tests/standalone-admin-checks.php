@@ -55,6 +55,18 @@ namespace MediaWiki\SpecialPage {
 		public function getContext() {
 			return new \FakeContext();
 		}
+
+		public function getConfig() {
+			return $GLOBALS['fakeConfig'];
+		}
+	}
+}
+
+namespace MediaWiki {
+
+	class MainConfigNames {
+		public const ArticlePath = 'ArticlePath';
+		public const Script = 'Script';
 	}
 }
 
@@ -288,6 +300,10 @@ namespace {
 			return '/wiki/Special:QQConnectAdmin' . ( $query ? '?' . http_build_query( $query ) : '' );
 		}
 
+		public function getPrefixedText() {
+			return 'Special:QQConnectAdmin';
+		}
+
 		public function getFullURL( array $query = [] ) {
 			return 'https://example.org' . $this->getLocalURL( $query );
 		}
@@ -348,12 +364,14 @@ namespace {
 		public array $html = [];
 		public array $wikiMsgs = [];
 		public array $redirects = [];
+		public array $modules = [];
 		public $pageTitle = null;
 
 		public function addModuleStyles( $m ) {
 		}
 
 		public function addModules( $m ) {
+			$this->modules = array_merge( $this->modules, (array)$m );
 		}
 
 		public function addHTML( $html ) {
@@ -386,6 +404,20 @@ namespace {
 	}
 
 	class FakeContext {
+	}
+
+	class FakeConfig {
+		public string $articlePath = '/wiki/$1';
+
+		public function get( $name ) {
+			if ( $name === \MediaWiki\MainConfigNames::ArticlePath ) {
+				return $this->articlePath;
+			}
+			if ( $name === \MediaWiki\MainConfigNames::Script ) {
+				return '/index.php';
+			}
+			return null;
+		}
 	}
 
 	class FakeTargetUser {
@@ -452,7 +484,13 @@ namespace {
 	/**
 	 * Build a fresh page + collaborators and run one request.
 	 */
-	function run( array $get = [], array $post = [], bool $posted = false, array $bindings = [] ) {
+	function run(
+		array $get = [],
+		array $post = [],
+		bool $posted = false,
+		array $bindings = [],
+		string $articlePath = '/wiki/$1'
+	) {
 		$store = new QQStore();
 		$store->bindings = $bindings;
 
@@ -465,6 +503,8 @@ namespace {
 		$GLOBALS['fakeRequest']->posted = $posted;
 		$GLOBALS['fakeOutput'] = new FakeOutput();
 		$GLOBALS['fakeUser'] = new FakePerformer();
+		$GLOBALS['fakeConfig'] = new FakeConfig();
+		$GLOBALS['fakeConfig']->articlePath = $articlePath;
 
 		$page = new SpecialQQConnectAdmin(
 			new QQConnectConfig(),
@@ -583,15 +623,28 @@ namespace {
 	checkContains( 'error message has alert role', $html, 'role="alert"' );
 
 	echo "\nSearch form\n";
-	\HTMLForm::$lastDescriptor = [];
-	run( [ 'search' => 'zorua fox' ] );
-	$desc = \HTMLForm::$lastDescriptor;
-	check( 'search field present', isset( $desc['search'] ), true );
-	check( 'search field is text (no forced user validation)', $desc['search']['type'] ?? null, 'text' );
-	check( 'search value prefilled from request', $desc['search']['default'] ?? null, 'zorua fox' );
-	check( 'search field not required', isset( $desc['search']['required'] ), false );
-	check( 'search field has autocomplete class', $desc['search']['cssclass'] ?? null, 'qqconnect-admin-search-input' );
-	check( 'search field has placeholder', isset( $desc['search']['placeholder-message'] ), true );
+	[ , , $out ] = run( [ 'search' => 'zorua fox' ] );
+	$html = $out->getHTML();
+	checkContains( 'search form present', $html, 'id="qqconnect-admin-search-form"' );
+	checkContains( 'search form uses GET', $html, 'method="get"' );
+	checkContains( 'search form targets the special page', $html, 'action="/wiki/Special:QQConnectAdmin"' );
+	checkContains( 'lookup mount point present', $html, 'id="qqconnect-admin-search-app"' );
+	checkContains( 'search value prefilled from request', $html, 'data-initial-search="zorua fox"' );
+	checkContains( 'lookup field name is search', $html, 'data-name="search"' );
+	checkContains( 'label passed to the lookup', $html, 'data-label="qqconnect-admin-search"' );
+	checkContains( 'placeholder passed to the lookup', $html, 'data-placeholder="qqconnect-admin-search-placeholder"' );
+	checkContains( 'help text passed to the lookup', $html, 'data-help="qqconnect-admin-search-help"' );
+	checkContains( 'submit label passed to the lookup', $html, 'data-submit-label="qqconnect-admin-search-submit"' );
+	check( 'search module added', in_array( 'ext.QQConnect.search', $out->modules, true ), true );
+	check( 'old jquery admin module not added', in_array( 'ext.QQConnect.admin.scripts', $out->modules, true ), false );
+	check( 'search form no longer rendered by HTMLForm', str_contains( $html, 'mw-htmlform-submit-buttons' ), false );
+
+	echo "\nSearch form with index.php article path\n";
+	[ , , $out ] = run( [ 'search' => 'abc' ], [], false, [], '/index.php?title=$1' );
+	$html = $out->getHTML();
+	checkContains( 'form posts to the script path', $html, 'action="/index.php"' );
+	checkContains( 'hidden title field present', $html, 'name="title"' );
+	checkContains( 'hidden title is the special page', $html, 'value="Special:QQConnectAdmin"' );
 
 	echo "\nConfirm form is a POST to ?action=unbind with the target user\n";
 	// Capture the HTMLForm built by showUnbindConfirmForm().

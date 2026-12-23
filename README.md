@@ -115,7 +115,7 @@ https://你的网站域名/wiki/Special:QQConnectLogin
 拥有 `qqconnect-manage` 权限的用户可访问 `Special:QQConnectAdmin`:
 
 - 分页查看所有用户的 QQ 绑定列表(用户名、头像、UnionID、QQ 昵称、绑定时间),表格支持按绑定时间排序,并可切换每页条数。
-- 搜索框支持按**本站用户名**、**QQ 昵称**或 **QQ UnionID** 模糊搜索;输入框带用户名自动补全(与 `Special:Unblock` 相同的 `allusers` 建议),搜索按钮与输入框同行。多个关键词用空格分隔时需全部匹配,留空则列出全部绑定。
+- 搜索框支持按**本站用户名**、**QQ 昵称**或 **QQ UnionID** 模糊搜索;输入框是 Codex 的 `CdxLookup` 用户名查找组件(与 `Special:Block` 的 Codex 表单同款,建议来自 `allusers`),搜索按钮与输入框同行。多个关键词用空格分隔时需全部匹配,留空则列出全部绑定。
 - 强制解绑任意用户的 QQ(仅删除绑定关系,不影响 MediaWiki 账号本身)。解绑需二次确认,确认页会明确说明后果;操作结果以醒目的成功/失败提示框显示。
 - QQ 昵称中的特殊字符(`&`、`<`、`>`、引号、emoji 等)在列表与个人管理页均可正常显示。
 
@@ -207,14 +207,13 @@ MediaWiki 1.47 中已被标记弃用的 `jquery.ui` / `mediawiki.ui`(`mw-ui-*`)/
 - 前端脚本分为两个 ResourceLoader 模块，按页面最小化加载：
   - `ext.QQConnect.scripts`（`qqconnect.js`）：Special:QQConnect 的剪贴板
     复制按钮，零依赖原生 JS，**不加载 jQuery**。
-  - `ext.QQConnect.admin.scripts`（`qqconnectadmin.js`）：Special:QQConnectAdmin
-    搜索框的用户名自动补全。它依赖核心的 `jquery.suggestions` 与
-    `mediawiki.api` —— 这两个模块在 1.47 中均未弃用（1.47 弃用清单仅包含
-    `jquery.ui`、`mediawiki.ui.button/icon`、`moment` 等），与核心
-    `mediawiki.userSuggest`（`Special:Unblock` 在用）同源；之所以不直接复用
-    `mediawiki.userSuggest`，是因为它按 `.mw-autocomplete-user` 选择器初始化，
-    而 Codex 表单会把 cssclass 同时加到外层 `<div>` 上，导致重复初始化。
-    jQuery 依赖被隔离在管理页内，普通用户页面完全不引入。
+  - `ext.QQConnect.search`（`qqconnectsearch.js` + `QQConnectSearchForm.vue`）：
+    Special:QQConnectAdmin 的搜索表单。这是一个 `CodexModule`（打包了
+    `CdxField` / `CdxLookup` 组件与 `cdxIconSearch` 图标），用 Vue 渲染 Codex
+    的 `CdxLookup` 用户名查找组件——与核心 `Special:Block` Codex 表单
+    (`UserLookup.vue`) 用的是同一个组件，用户下拉框样式与行为同 MediaWiki
+    其它用户查找框一致；建议项来自 `action=query&list=allusers`。该模块
+    只在管理页加载，不依赖 jQuery / OOUI。
 - 模块在 `BeforePageDisplay` 中按特殊页面加载（登录页 / 创建账号页 / 参数设置 /
   `Special:QQConnect` / `Special:QQConnectAdmin`），不会污染其他页面。
 
